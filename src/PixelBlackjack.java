@@ -69,12 +69,12 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
 
     // AI mode seats (left to right). Human sits at HUMAN_SEAT_AI.
     static final String[] AI_NAMES = {"BOT 1", "BOT 2", "YOU", "BOT 3", "BOT 4"};
-    static final int[] SEAT_X_AI = {52, 106, 160, 214, 268};
-    static final int[] SEAT_Y_AI = {140, 150, 158, 150, 140};
+    static final int[] SEAT_X_AI = {70, 115, 160, 205, 250};
+    static final int[] SEAT_Y_AI = {138, 150, 158, 150, 138};
     static final int HUMAN_SEAT_AI = 2;
 
     static final int CARD_W = 14, CARD_H = 20, CARD_STEP = 10;   // CARD_STEP = horizontal spacing inside a hand
-    static final int SHOE_X = 244, SHOE_Y = 102;                 // cards fly in from here
+    static final int SHOE_X = 288, SHOE_Y = 108;                 // cards fly in from here
 
     static final Color GOLD = new Color(240, 190, 60);
     static final Color RED = new Color(230, 60, 60);
@@ -103,6 +103,9 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         {"..#..", ".###.", "#.#.#", "#####", "..#.."}};
     static final String[] FROG = {
         "..ww....ww..", ".wkw....wkw.", ".gggggggggg.", "gggggggggggg",
+        "ggllllllllgg", ".gllllllllg.", ".gggggggggg.", "ggg......ggg"};
+    static final String[] FROG_BLINK = {        // same frog with its eyes shut
+        "..gg....gg..", ".gkg....gkg.", ".gggggggggg.", "gggggggggggg",
         "ggllllllllgg", ".gllllllllg.", ".gggggggggg.", "ggg......ggg"};
     static final String[] SKULL = {
         ".#####.", "#######", "##.#.##", "##.#.##", "#######", ".#####.", ".#.#.#."};
@@ -215,6 +218,9 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         return f;
     }
     static float rankEm() { return bodyFont != null ? RANK_EM : 6f; }
+    static float gameBodyEm() { return BODY_EM - 2; }
+    static float gameRankEm() { return bodyFont != null ? RANK_EM - 2 : 4f; }
+    boolean tableScreen() { return state == State.BETTING || state == State.DEALING || state == State.TURNS || state == State.DEALER || state == State.SETTLE; }
 
     // =====================================================================================
     //  DATA CLASSES
@@ -262,10 +268,67 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
     }
 
     // =====================================================================================
+    //  HOW TO PLAY TEXT   (line prefixes: "# " = gold heading, "- " or "1. " = hanging indent, "" = small gap)
+    // =====================================================================================
+    static final String[][] HOW_TO_PAGES = {
+        {"THE GOAL",
+            "BEAT THE DEALER WITHOUT GOING OVER 21.",
+            "",
+            "- THE HAND CLOSEST TO 21 WINS.",
+            "- GO OVER 21 AND YOU BUST. A BUST LOSES YOUR BET, EVEN IF THE DEALER BUSTS LATER.",
+            "- THE DEALER MUST DRAW ON 16 OR LESS AND STAND ON ANY 17 OR MORE.",
+            "- IF THE DEALER BUSTS, EVERY HAND STILL IN PLAY WINS.",
+            "- A TIE IS A PUSH. YOU KEEP YOUR BET."},
+        {"CARD VALUES",
+            "# NUMBER CARDS",
+            "2 TO 10 ARE WORTH THEIR NUMBER.",
+            "# FACE CARDS",
+            "J, Q AND K ARE EACH WORTH 10.",
+            "# ACES",
+            "AN ACE COUNTS AS 11, OR AS 1 IF 11 WOULD MAKE YOU BUST. A HAND WITH AN ACE COUNTED AS 11 IS CALLED SOFT.",
+            "# BLACKJACK",
+            "AN ACE AND A 10-VALUE CARD AS YOUR FIRST TWO CARDS. IT BEATS ANY OTHER 21 AND PAYS 3 TO 2."},
+        {"EACH ROUND",
+            "1. PLACE YOUR BET. CLICK CHIPS TO ADD TO IT, THEN PRESS DEAL. CLEAR TAKES IT BACK. THE MINIMUM IS $10.",
+            "2. EVERYONE GETS TWO CARDS. THE DEALER SHOWS ONE AND KEEPS THE OTHER FACE DOWN.",
+            "3. IF THE DEALER HAS BLACKJACK, THE ROUND ENDS RIGHT AWAY. YOU LOSE, UNLESS YOU HAVE ONE TOO. THAT IS A PUSH.",
+            "4. ON YOUR TURN YOU CAN HIT OR STAND. DOUBLE AND SPLIT ARE ALSO ALLOWED WHEN THEY FIT.",
+            "5. THE DEALER FLIPS THE HIDDEN CARD AND DRAWS UNTIL REACHING 17 OR MORE.",
+            "6. HANDS ARE COMPARED AND BETS ARE PAID. PRESS NEXT ROUND TO KEEP PLAYING."},
+        {"HIT AND STAND",
+            "# HIT - H",
+            "TAKE ONE MORE CARD. KEEP HITTING UNTIL YOU STAND, HIT 21 OR BUST.",
+            "# STAND - S",
+            "KEEP YOUR HAND AND END YOUR TURN.",
+            "# GOOD TO KNOW",
+            "- YOUR TURN ENDS BY ITSELF WHEN YOU REACH 21 OR BUST.",
+            "- WHEN THE DEALER SHOWS A 2 TO 6, THE DEALER BUSTS OFTEN. STANDING ON 13 OR MORE IS USUALLY SAFE THEN."},
+        {"DOUBLE AND SPLIT",
+            "# DOUBLE - D",
+            "FIRST TWO CARDS ONLY. YOUR BET DOUBLES, YOU GET EXACTLY ONE MORE CARD, THEN YOU STAND. YOU NEED ENOUGH COINS.",
+            "# SPLIT - P",
+            "WITH TWO CARDS OF THE SAME VALUE, SPLIT THEM INTO TWO HANDS WITH A SECOND EQUAL BET. ONE SPLIT PER ROUND.",
+            "- SPLIT ACES GET ONE CARD EACH.",
+            "- A 21 AFTER A SPLIT IS NOT A BLACKJACK."},
+        {"PAYOUTS AND NOTES",
+            "# PAYOUTS",
+            "- WIN PAYS 1 TO 1. A $50 BET WINS $50.",
+            "- BLACKJACK PAYS 3 TO 2. A $50 BET WINS $75.",
+            "- PUSH GIVES YOUR BET BACK. A BUST OR A LOWER HAND LOSES IT.",
+            "# GOOD TO KNOW",
+            "- THE GAME USES 2 DECKS AND RESHUFFLES WHEN THE SHOE RUNS LOW.",
+            "- YOU START WITH $500. RUN OUT OF COINS AND IT IS GAME OVER.",
+            "- WITH AI MODE SEATS YOU AT THE TABLE WITH 4 BOTS.",
+            "# KEYS",
+            "H HIT  S STAND  D DOUBLE  P SPLIT  SPACE NEXT ROUND"}
+    };
+
+    // =====================================================================================
     //  GAME STATE
     // =====================================================================================
-    enum State { MENU, BETTING, DEALING, TURNS, DEALER, SETTLE, GAME_OVER }
+    enum State { MENU, HOW_TO, BETTING, DEALING, TURNS, DEALER, SETTLE, GAME_OVER }
     State state = State.MENU;
+    int howPage = 0;                                      // current page of the HOW TO PLAY screen
     boolean aiMode;
     final List<Seat> seats = new ArrayList<>();
     final Seat dealer = new Seat();
@@ -368,7 +431,7 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
     // =====================================================================================
     void startRound() {
         if (state != State.BETTING || currentBet < MIN_BET || currentBet > human.money) return;
-        if (shoe.size() < (aiMode ? 45 : 25)) { buildShoe(); floatText("SHUFFLING", SHOE_X + 7, SHOE_Y - 8, WHITE); }
+        if (shoe.size() < (aiMode ? 45 : 25)) { buildShoe(); floatText("SHUFFLING", SHOE_X + 7, SHOE_Y - 24, WHITE); }
         human.bet = currentBet; human.money -= currentBet; lastBet = currentBet;
         for (Seat s : seats) {
             if (s.human) continue;
@@ -600,8 +663,8 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         g.translate(shx, shy);
         g.drawImage(bg, 0, 0, null);
         g.translate(OX, OY);                                   // from here on: design space (320x240)
-        drawWaterFx(g); drawFrogs(g); drawLantern(g);
-        if (state == State.MENU) drawMenu(g); else drawTable(g);
+        drawWaterFx(g); drawHoleWater(g); drawFrogs(g); drawTableFrog(g); drawLantern(g);
+        if (state == State.MENU) drawMenu(g); else if (state == State.HOW_TO) drawHowTo(g); else drawTable(g);
         drawParticles(g); drawTexts(g); drawBanner(g); drawFireflies(g);
         g.dispose();
         // 2) scale up 4x, then draw all text at full resolution on top
@@ -652,6 +715,8 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
     }
     void text(Graphics2D g, String s, int x, int y, Color c) { textO(g, s, x, y, c, OUTLINE, BODY_EM, false); }
     void ctext(Graphics2D g, String s, int cx, int y, Color c) { textO(g, s, cx - tw(s, BODY_EM, false) / 2, y, c, OUTLINE, BODY_EM, false); }
+    void gameText(Graphics2D g, String s, int x, int y, Color c) { float em = gameBodyEm(); textO(g, s, x, y, c, OUTLINE, em, false); }
+    void gameCtext(Graphics2D g, String s, int cx, int y, Color c) { float em = gameBodyEm(); textO(g, s, cx - tw(s, em, false) / 2, y, c, OUTLINE, em, false); }
     void htext(Graphics2D g, String s, int cx, int y, Color c, float em) { textO(g, s, cx - tw(s, em, true) / 2, y, c, OUTLINE, em, true); }
 
     void flushText(Graphics2D g, List<TextCmd> list, float dx, float dy) {
@@ -730,35 +795,145 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         g.setColor(new Color(150, 28, 42)); g.fillRoundRect(144, 58, 32, 44, 12, 12);
         g.setClip(144, 58, 32, 44); g.setColor(new Color(185, 55, 68)); for (int i = 0; i < 6; i++) { g.drawLine(146 + i * 5, 60, 146 + i * 5 - 14, 90); g.drawLine(146 + i * 5 - 14, 60, 146 + i * 5, 90); }
         g.setClip(null);
-        // side stools
-        g.setColor(new Color(200, 140, 40)); g.fillRoundRect(-12, 168, 40, 44, 14, 14); g.fillRoundRect(292, 168, 40, 44, 14, 14);
-        g.setColor(new Color(130, 24, 40)); g.fillRoundRect(-8, 172, 32, 36, 12, 12); g.fillRoundRect(296, 172, 32, 36, 12, 12);
-        // table
-        int cx = 160, cy = 150, rx = 152, ry = 62;
-        g.setColor(new Color(60, 30, 16)); g.fillOval(cx - rx - 2, cy - ry - 2, rx * 2 + 4, ry * 2 + 4);
-        g.setColor(new Color(132, 76, 38)); g.fillOval(cx - rx, cy - ry, rx * 2, ry * 2);
-        g.setColor(new Color(170, 110, 56)); g.drawArc(cx - rx + 2, cy - ry + 2, rx * 2 - 4, ry * 2 - 4, 20, 140);
-        g.setColor(new Color(12, 66, 34)); g.fillOval(cx - 140, cy - 52, 280, 104);
-        g.setColor(new Color(22, 104, 52)); g.fillOval(cx - 138, cy - 50, 276, 100);
+        // broken floorboards with the river showing through
+        Random cr = new Random(3);
+        for (Polygon hp : holes) paintHole(g, hp, cr);
+        // table: a half-moon (rounded top corners, short straight sides, then a deep curve), flat edge toward the dealer at the top
+        int cx = 160, ty = 98, rx = 170, S = 30, ry = 110 - S;        // ty = y of the flat dealer-side edge, S = length of the straight sides
+        int R = 18, Rf = 10;                                          // corner radius of the rim and of the felt
+        g.setColor(new Color(60, 30, 16)); dMoon(g, cx, ty - 2, rx + 2, S + 2, ry + 2, R + 2);
+        g.setColor(new Color(132, 76, 38)); dMoon(g, cx, ty, rx, S, ry, R);
+        g.setColor(new Color(170, 110, 56));                          // light on the top edge, the top corners and the lower left of the rim
+        g.fillRect(cx - rx + R, ty, (rx - R) * 2, 1); g.fillRect(cx - rx + 1, ty + R, 1, S - R);
+        g.drawArc(cx - rx, ty, R * 2, R * 2, 90, 90); g.drawArc(cx + rx - R * 2, ty, R * 2, R * 2, 0, 90);
+        g.drawArc(cx - rx + 2, ty + S - ry + 2, rx * 2 - 4, ry * 2 - 4, 190, 60);
+        int fx = rx - 12, fy = ry - 9;                                // felt: 12 px of rim at the sides, 5 px at the flat edge, 9 px at the curve
+        g.setColor(new Color(12, 66, 34)); dMoon(g, cx, ty + 5, fx, S - 5, fy, Rf);
+        g.setColor(new Color(22, 104, 52)); dMoon(g, cx, ty + 6, fx - 2, S - 6, fy - 2, Rf - 2);
         g.setColor(new Color(18, 92, 46));
-        for (int i = 0; i < 700; i++) { int x = cx - 138 + r.nextInt(276), y = cy - 50 + r.nextInt(100); double ex = (x - cx) / 136.0, ey = (y - cy) / 48.0; if (ex * ex + ey * ey < 1) g.fillRect(x, y, 1, 1); }
-        for (int a = 0; a < 360; a += 12) {
-            int x = (int) (cx + (rx - 7) * Math.cos(Math.toRadians(a))), y = (int) (cy + (ry - 6) * Math.sin(Math.toRadians(a)));
+        for (int i = 0; i < 700; i++) {
+            int x = cx - fx + 2 + r.nextInt(2 * fx - 4), y = ty + 6 + r.nextInt(S + fy - 8);
+            double ex = (x - cx) / (fx - 4.0), ey = y <= ty + S ? 0 : (y - ty - S) / (fy - 4.0);
+            boolean in = ex * ex + ey * ey < 1;
+            int rf = Rf - 2, ax = Math.abs(x - cx), inner = fx - 2 - rf;       // keep the felt texture inside the rounded corners
+            if (in && y < ty + 6 + rf && ax > inner) { double dx = ax - inner, dy = ty + 6 + rf - y; in = dx * dx + dy * dy < (rf - 1) * (rf - 1); }
+            if (in) g.fillRect(x, y, 1, 1);
+        }
+        for (int x = cx - rx + 14; x <= cx + rx - 14; x += 14) { g.setColor(new Color(230, 180, 50)); g.fillRect(x - 1, ty + 2, 3, 2); g.setColor(new Color(255, 235, 150)); g.fillRect(x - 1, ty + 2, 1, 1); }   // studs along the flat edge
+        for (int y = ty + 10; y < ty + S; y += 10) for (int sx : new int[]{cx - rx + 5, cx + rx - 7}) {        // studs along the straight sides
+            g.setColor(new Color(230, 180, 50)); g.fillRect(sx, y - 1, 3, 3); g.setColor(new Color(255, 235, 150)); g.fillRect(sx, y - 1, 1, 1);
+        }
+        for (int a = 0; a <= 180; a += 12) {                          // studs along the curved edge
+            int x = (int) (cx + (rx - 6) * Math.cos(Math.toRadians(a))), y = (int) (ty + S + (ry - 7) * Math.sin(Math.toRadians(a)));
             g.setColor(new Color(230, 180, 50)); g.fillRect(x - 1, y - 1, 3, 3); g.setColor(new Color(255, 235, 150)); g.fillRect(x - 1, y - 1, 1, 1);
         }
-        for (int a = 20; a < 360; a += 60) {
-            int x = (int) (cx + (rx - 7) * Math.cos(Math.toRadians(a))), y = (int) (cy + (ry - 6) * Math.sin(Math.toRadians(a)));
+        for (int a = 18; a < 180; a += 36) {                          // drink holders
+            int x = (int) (cx + (rx - 6) * Math.cos(Math.toRadians(a))), y = (int) (ty + S + (ry - 7) * Math.sin(Math.toRadians(a)));
             g.setColor(new Color(110, 70, 20)); g.fillOval(x - 5, y - 4, 10, 8); g.setColor(new Color(235, 185, 55)); g.fillOval(x - 4, y - 3, 8, 6);
         }
-        // chip tray, chip pile, shoe
-        g.setColor(new Color(60, 36, 14)); g.fillRect(190, 112, 44, 14); g.setColor(GOLD); g.drawRect(190, 112, 43, 13);
-        Color[] chips = {new Color(230, 120, 30), new Color(40, 170, 70), new Color(50, 90, 220), new Color(230, 120, 30), new Color(210, 210, 220), new Color(210, 40, 50)};
-        for (int i = 0; i < 6; i++) { g.setColor(chips[i]); g.fillRect(193 + i * 6, 114, 5, 10); g.setColor(WHITE); g.fillRect(193 + i * 6, 114, 5, 1); }
-        Color[] pile = {new Color(50, 90, 220), WHITE, new Color(230, 120, 30)};
-        for (int c = 0; c < 3; c++) for (int k = 0; k < 3; k++) { g.setColor(pile[c]); g.fillRect(84 + c * 6, 116 - k * 2, 5, 2); }
-        g.setColor(new Color(30, 40, 110)); g.fillRect(SHOE_X - 3, SHOE_Y - 3, CARD_W + 6, CARD_H + 6);
-        g.setColor(GOLD); g.drawRect(SHOE_X - 3, SHOE_Y - 3, CARD_W + 5, CARD_H + 5);
+        // chip tray and chip pile (the card shoe is drawn live in drawShoe)
+        chipTray(g, 189, 107);
+        // loose chips beside the dealer: two stacks and one lying flat
+        chipStack(g, 110, 124, 4, CHIPS[0]); chipStack(g, 120, 126, 3, CHIPS[1]); chipStack(g, 100, 127, 1, CHIPS[2]);
         g.dispose();
+    }
+
+    /** One stack of n chips seen from a slight angle: elliptical top, banded edge with alternating dashes, black outline. */
+    void chipStack(Graphics2D g, int x, int bottom, int n, Chip c) {
+        final int w = 8, eh = 4, t = 2;                       // chip width, ellipse height, chip thickness
+        Color out = new Color(10, 6, 4), side = lerp(c.ring, Color.BLACK, 0.35f), dash = c.spot;
+        g.setColor(new Color(0, 0, 0, 70)); g.fillOval(x - 1, bottom - eh + 1, w + 4, eh);     // shadow on the felt
+        for (int i = 0; i < n; i++) {
+            int y = bottom - eh - t - i * t;                   // top of this chip's ellipse
+            g.setColor(out);
+            g.fillOval(x - 1, y - 1, w + 2, eh + 2); g.fillOval(x - 1, y + t - 1, w + 2, eh + 2); g.fillRect(x - 1, y + eh / 2, w + 2, t);
+            g.setColor(side); g.fillOval(x, y + t, w, eh); g.fillRect(x, y + eh / 2, w, t);
+            g.setColor(c.ring); g.fillRect(x + 1, y + eh, w - 2, t);                            // edge band in the chip colour
+            g.setColor(dash); g.fillRect(x + 3, y + eh, 2, t);                                  // one dash on the front of the band
+            g.setColor(c.ring); g.fillOval(x, y, w, eh);                                        // top face
+            g.setColor(c.face); g.fillOval(x + 2, y + 1, w - 4, eh - 2);
+            g.setColor(dash);                                                                   // rim dashes
+            g.fillRect(x + 3, y, 2, 1); g.fillRect(x, y + 1, 1, eh - 2); g.fillRect(x + w - 1, y + 1, 1, eh - 2);
+        }
+    }
+
+    /** The dealer's chip rack: a brass tray with one stack per chip denomination (same colours as the betting chips). */
+    void chipTray(Graphics2D g, int x0, int y0) {
+        final int w = 48, h = 22;
+        g.setColor(new Color(0, 0, 0, 80)); g.fillRect(x0 + 1, y0 + 2, w, h);                   // shadow
+        g.setColor(new Color(120, 82, 24)); g.fillRect(x0, y0, w, h);                            // brass body
+        g.setColor(new Color(34, 20, 10)); g.fillRect(x0 + 1, y0 + 1, w - 2, h - 2);             // recess
+        int[] heights = {5, 4, 6, 3, 4};
+        for (int i = 0; i < CHIPS.length; i++) chipStack(g, x0 + 2 + i * 9, y0 + h - 1, heights[i], CHIPS[i]);
+        g.setColor(new Color(34, 20, 10)); for (int i = 1; i < CHIPS.length; i++) g.fillRect(x0 + 1 + i * 9, y0 + 1, 1, 2);   // slot dividers
+        g.setColor(new Color(190, 140, 40)); g.fillRect(x0, y0 + h - 3, w, 3);                   // front lip hides the chip bottoms
+        g.setColor(new Color(245, 205, 90)); g.fillRect(x0, y0 + h - 3, w, 1);
+        g.setColor(GOLD); g.drawRect(x0, y0, w - 1, h - 1);
+    }
+
+    // ---------- broken floorboards ----------
+    /** Jagged outline of a hole in the deck (11 corners with a random radius), centred on (cx, cy). */
+    static Polygon holePoly(int cx, int cy, int rx, int ry, long seed) {
+        Random q = new Random(seed);
+        int n = 11; int[] xs = new int[n], ys = new int[n];
+        for (int i = 0; i < n; i++) {
+            double a = i * 2 * Math.PI / n, k = 0.72 + q.nextDouble() * 0.38;
+            xs[i] = cx + (int) Math.round(Math.cos(a) * rx * k); ys[i] = cy + (int) Math.round(Math.sin(a) * ry * k);
+        }
+        return new Polygon(xs, ys, n);
+    }
+    // two big holes where the corners of the deck have rotted through, and a small one beside each
+    final Polygon[] holes = {holePoly(2, 186, 17, 9, 11), holePoly(318, 186, 17, 9, 29), holePoly(-34, 158, 8, 4, 5), holePoly(354, 158, 8, 4, 17)};
+
+    void paintHole(Graphics2D g, Polygon hp, Random q) {
+        Rectangle b = hp.getBounds();
+        int mx = b.x + b.width / 2;
+        g.setColor(new Color(24, 10, 8));                                           // cracks running out along the planks
+        for (int k = 0; k < 5; k++) {
+            int i = q.nextInt(hp.npoints), x = hp.xpoints[i], y = hp.ypoints[i], dir = x < mx ? -1 : 1, len = 10 + q.nextInt(16);
+            while (len > 0) { int run = 3 + q.nextInt(4); g.fillRect(dir < 0 ? x - run : x, y, run, 1); x += dir * run; len -= run; y += q.nextInt(3) - 1; }
+        }
+        Stroke old = g.getStroke();
+        g.setStroke(new BasicStroke(3)); g.setColor(new Color(26, 11, 9)); g.drawPolygon(hp);       // dark rim of the broken boards
+        g.setStroke(old);
+        int n = hp.npoints;
+        for (int i = 0; i < n; i++) {                                                // lit splintered edge on top, shaded edge underneath
+            int j = (i + 1) % n;
+            g.setColor((hp.ypoints[i] + hp.ypoints[j]) / 2 < b.y + b.height / 2 ? new Color(176, 116, 58) : new Color(86, 44, 22));
+            g.drawLine(hp.xpoints[i], hp.ypoints[i], hp.xpoints[j], hp.ypoints[j]);
+        }
+        Shape clip = g.getClip();
+        g.setClip(hp);                                                               // the river underneath
+        for (int y = b.y; y <= b.y + b.height; y++) { g.setColor(lerp(new Color(8, 20, 56), new Color(22, 54, 112), (y - b.y) / (float) Math.max(1, b.height))); g.fillRect(b.x, y, b.width, 1); }
+        g.setColor(new Color(60, 110, 190)); for (int i = 0; i < 4; i++) g.fillRect(b.x + 2 + q.nextInt(Math.max(1, b.width - 8)), b.y + 3 + q.nextInt(Math.max(1, b.height - 4)), 3 + q.nextInt(5), 1);
+        g.setColor(new Color(0, 0, 0, 110)); g.fillRect(b.x, b.y, b.width, 3);       // shadow of the boards on the water
+        g.setClip(clip);
+        g.setColor(new Color(176, 116, 58));                                         // splinters sticking out of the edge
+        for (int i = 0; i < n; i += 2) {
+            int x = hp.xpoints[i], y = hp.ypoints[i], dx = x < mx ? -1 : 1, dy = y < b.y + b.height / 2 ? -1 : 1;
+            g.fillRect(x + dx * 2, y + dy, 1, 1); g.fillRect(x + dx * 3, y + dy * 2, 1, 1);
+        }
+    }
+
+    /** A little shimmer sliding across the water in the holes. */
+    void drawHoleWater(Graphics2D g) {
+        Shape old = g.getClip();
+        for (int h = 0; h < holes.length; h++) {
+            Rectangle b = holes[h].getBounds();
+            g.setClip(holes[h]);
+            g.setColor(new Color(110, 170, 240, 150));
+            for (int i = 0; i < 2; i++) g.fillRect(b.x - 6 + ((int) (tick / 5) + i * 11 + h * 7) % (b.width + 12), b.y + 3 + i * 3 + h % 2, 5, 1);
+        }
+        g.setClip(old);
+    }
+
+    /** A half-moon shape: a rounded rectangle with a half-ellipse below it. The flat edge is at y = top, 'straight' is how far the sides run straight down before the curve starts, 'round' is the radius of the two top corners. */
+    void dMoon(Graphics2D g, int cx, int top, int rx, int straight, int ry, int round) {
+        Shape old = g.getClip();
+        g.clipRect(cx - rx, top, rx * 2, straight);                                  // keep only the straight part, rounded corners included
+        g.fillRoundRect(cx - rx, top, rx * 2, straight + round * 2, round * 2, round * 2);
+        g.setClip(old);
+        g.fillArc(cx - rx, top + straight - ry, rx * 2, ry * 2, 180, 180);
     }
 
     void palm(Graphics2D g, int bx, int by, int tx, int ty) {
@@ -787,6 +962,17 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         Color[] pal = {WHITE, Color.BLACK, new Color(70, 170, 60), new Color(150, 215, 100)};
         sprite(g, FROG, "wkgl", pal, 34, 48 - off, 2);
         sprite(g, FROG, "wkgl", pal, 262, 48 - off, 2);
+    }
+
+    /** A little frog sitting on the felt at the dealer's left corner. It blinks now and then and hops when the pond frogs do. */
+    void drawTableFrog(Graphics2D g) {
+        int x = 16, y = 114, off = frogHop > 0 ? (int) (Math.abs(Math.sin(frogHop * 0.22)) * (frogHop > 20 ? 5 : 2)) : 0;
+        String[] rows = tick % 260 < 7 ? FROG_BLINK : FROG;
+        Color[] pal = {WHITE, Color.BLACK, new Color(70, 170, 60), new Color(150, 215, 100)};
+        Color dark = new Color(8, 28, 14);
+        g.setColor(new Color(0, 0, 0, 70)); g.fillOval(x - 1, y + 7, 14, 4);                              // shadow on the felt
+        for (int[] d : new int[][]{{-1, 0}, {1, 0}, {0, -1}, {0, 1}}) sprite(g, rows, "wkgl", new Color[]{dark, dark, dark, dark}, x + d[0], y - off + d[1], 1);   // dark outline
+        sprite(g, rows, "wkgl", pal, x, y - off, 1);
     }
 
     void drawLantern(Graphics2D g) {
@@ -826,7 +1012,8 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
     void drawTexts(Graphics2D g) {
         for (FT t : texts) {
             int a = Math.min(255, t.life * 8);
-            textO(g, t.s, t.x - tw(t.s, BODY_EM, false) / 2, t.y, new Color(t.c.getRed(), t.c.getGreen(), t.c.getBlue(), a), new Color(0, 0, 0, a), BODY_EM, false);
+            float em = tableScreen() ? gameBodyEm() : BODY_EM;
+            textO(g, t.s, t.x - tw(t.s, em, false) / 2, t.y, new Color(t.c.getRed(), t.c.getGreen(), t.c.getBlue(), a), new Color(0, 0, 0, a), em, false);
         }
     }
 
@@ -834,6 +1021,7 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         if (banner == null) return;
         int age = banner.max - banner.life;
         float base = banner.text.length() > 11 ? BANNER_SMALL_EM : BANNER_EM;
+        if (tableScreen()) base = Math.max(1, base - 2);
         float s = 1f + Math.max(0, 8 - age) * 0.12f, a = banner.life < 15 ? banner.life / 15f : 1f, em = base * s;
         Color c = new Color(banner.c.getRed(), banner.c.getGreen(), banner.c.getBlue(), (int) (255 * a));
         textO(g, banner.text, 160 - tw(banner.text, em, true) / 2, 76 + em * 0.4f, c, new Color(0, 0, 0, (int) (230 * a)), em, true);
@@ -849,15 +1037,50 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
             g.setColor(new Color(50, 40, 40)); g.drawRect(x, y, CARD_W - 1, CARD_H - 1);
             Color col = (c.suit == 1 || c.suit == 2) ? new Color(200, 35, 50) : new Color(30, 30, 45);
             String lab = c.label();
-            float re = rankEm(); float rw = tw(lab, re, false);
+            float re = gameRankEm(); float rw = tw(lab, re, false);
             textO(g, lab, x + (rw > 8 ? 1 : 2), y + (bodyFont != null ? 2 + re * 0.9f : 9), col, null, re, false);
             sprite(g, SUIT[c.suit], "#", new Color[]{col}, x + 4, y + 12, 1);
         } else {
-            g.setColor(new Color(40, 50, 140)); g.fillRect(x, y, CARD_W, CARD_H);
-            g.setColor(new Color(220, 220, 240)); g.drawRect(x, y, CARD_W - 1, CARD_H - 1);
-            g.setColor(new Color(100, 110, 210));
-            for (int i = 0; i < 5; i++) for (int j = 0; j < 8; j++) if ((i + j) % 2 == 0) g.fillRect(x + 2 + i * 2, y + 2 + j * 2, 2, 2);
+            cardBack(g, x, y);
         }
+    }
+
+    void cardBack(Graphics2D g, int x, int y) {
+        g.setColor(new Color(40, 50, 140)); g.fillRect(x, y, CARD_W, CARD_H);
+        g.setColor(new Color(220, 220, 240)); g.drawRect(x, y, CARD_W - 1, CARD_H - 1);
+        g.setColor(new Color(100, 110, 210));
+        for (int i = 0; i < 5; i++) for (int j = 0; j < 8; j++) if ((i + j) % 2 == 0) g.fillRect(x + 2 + i * 2, y + 2 + j * 2, 2, 2);
+    }
+
+    /** The dealing shoe: a dark wedge-shaped housing holding the cards. The visible card edges get thinner as cards are dealt, and the next card pokes out of the arched slot. */
+    void drawShoe(Graphics2D g) {
+        final int x = SHOE_X, y = SHOE_Y;
+        Color out = new Color(8, 6, 12), dark = new Color(30, 30, 44), mid = new Color(56, 56, 76), hi = new Color(130, 130, 160);
+        int top = y - 11, bottom = y + 13;
+        g.setColor(new Color(0, 0, 0, 80)); g.fillPolygon(new int[]{x - 3, x + 21, x + 23, x - 3}, new int[]{bottom - 2, bottom - 2, bottom + 3, bottom + 3}, 4);   // shadow
+        // housing: wider at the front than at the back, with a black outline
+        g.setColor(out); g.fillPolygon(new int[]{x - 4, x + 18, x + 21, x - 7}, new int[]{top - 1, top - 1, bottom + 1, bottom + 1}, 4);
+        g.setColor(dark); g.fillPolygon(new int[]{x - 3, x + 17, x + 20, x - 6}, new int[]{top, top, bottom, bottom}, 4);
+        g.setColor(mid); g.fillPolygon(new int[]{x - 3, x - 2, x - 5, x - 6}, new int[]{top, top, bottom, bottom}, 4);       // lit left wall
+        g.setColor(hi); g.fillRect(x - 3, top, 21, 1);                                                                       // light on the back rim
+        // open top: black weight block at the back, then the stack of cards lying on the slope
+        g.setColor(out); g.fillRect(x - 2, top + 2, 18, 13);
+        g.setColor(new Color(70, 70, 88)); g.fillRect(x - 1, top + 3, 16, 3);                                                // weight block, top face
+        g.setColor(new Color(20, 20, 28)); g.fillRect(x - 1, top + 6, 16, 1);                                                // weight block, front face
+        int h = 2 + Math.round(Math.min(1f, shoe.size() / (float) (DECKS * 52)) * 5);                                          // stack height: 2..7 px, shrinks as cards are dealt
+        for (int k = 0; k < h; k++) { g.setColor(k % 2 == 0 ? new Color(238, 238, 248) : new Color(176, 176, 200)); g.fillRect(x, top + 13 - k, 14, 1); }   // card edges
+        g.setColor(new Color(100, 110, 210)); g.fillRect(x, top + 13 - h, 14, 1);                                            // blue back of the top card
+        g.setColor(new Color(40, 50, 140)); g.fillRect(x + 1, top + 13 - h, 12, 1);
+        // front wall with the arched slot and the next card sticking out
+        g.setColor(dark); g.fillRect(x - 5, y + 4, 25, 10);
+        g.setColor(mid); g.fillRect(x - 5, y + 4, 1, 10);
+        g.setColor(out); g.fillRect(x - 1, y + 5, CARD_W + 2, 9); g.fillRect(x, y + 4, CARD_W, 1);                          // slot with a rounded top
+        Shape oldClip = g.getClip(); g.setClip(x - 1, y + 5, CARD_W + 2, CARD_H);
+        cardBack(g, x, y);                                                                                                  // the card, partly inside the slot
+        g.setClip(oldClip);
+        g.setColor(new Color(0, 0, 0, 70)); g.fillRect(x + 1, y + 14, CARD_W, 6);                                           // shadow where the card leaves the slot
+        g.setColor(GOLD); g.fillRect(x - 5, y + 3, 25, 1);                                                                  // brass lip
+        g.setColor(new Color(150, 110, 30)); g.fillRect(x - 6, bottom, 27, 1);
     }
 
     void drawSeat(Graphics2D g, Seat s, boolean isDealer) {
@@ -866,7 +1089,7 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         if (!isDealer && n == 0) { g.setColor(new Color(214, 170, 50, 150)); g.drawOval(s.x - 19, s.y + 2, 38, 22); }
         if (!isDealer) {
             Color nc = active ? (tick / 8 % 2 == 0 ? WHITE : GOLD) : (s.human ? GOLD : GRAY);
-            ctext(g, s.name, s.x, s.y - 5, nc);
+            gameCtext(g, s.name, s.x, s.y - 5, nc);
             if (active) { g.setColor(GOLD); g.fillRect(s.x - 1, s.y - 16, 3, 1); g.fillRect(s.x, s.y - 15, 1, 1); }
         }
         int w = CARD_W + (Math.max(n, 1) - 1) * CARD_STEP, sx = s.x - w / 2;
@@ -888,33 +1111,34 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
                 v = "" + s.value();
                 if (s.bust) c = RED; else if (s.isBlackjack()) { v = "21 BJ!"; c = GOLD; }
             }
-            ctext(g, v, s.x, s.y + CARD_H + 9, c);
+            gameCtext(g, v, s.x, s.y + CARD_H + 9, c);
         }
         if (!isDealer) {
             if (state == State.SETTLE && !s.result.isEmpty()) {
                 String t = s.result + (s.lastNet == 0 ? "" : (s.lastNet > 0 ? " +$" : " -$") + Math.abs(s.lastNet));
-                ctext(g, t, s.x, s.y + CARD_H + 18, s.lastNet > 0 ? GOLD : s.lastNet < 0 ? RED : GRAY);
-            } else if (state == State.BETTING && s.human) ctext(g, "BET $" + currentBet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
-            else if (s.bet > 0) ctext(g, "BET $" + s.bet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
+                gameCtext(g, t, s.x, s.y + CARD_H + 18, s.lastNet > 0 ? GOLD : s.lastNet < 0 ? RED : GRAY);
+            } else if (state == State.BETTING && s.human) gameCtext(g, "BET $" + currentBet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
+            else if (s.bet > 0) gameCtext(g, "BET $" + s.bet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
         }
     }
 
     void drawTable(Graphics2D g) {
+        drawShoe(g);                                                          // under the cards, so dealt cards slide out over it
         for (Seat s : seats) drawSeat(g, s, false);
         drawSeat(g, dealer, true);
-        ctext(g, "" + shoe.size(), SHOE_X + 7, SHOE_Y + 16, WHITE);          // cards left in the shoe
+        gameCtext(g, "" + shoe.size(), SHOE_X + 7, SHOE_Y - 14, WHITE);      // cards left in the shoe
         // bottom bar
         g.setColor(new Color(28, 14, 8, 238)); g.fillRect(-OX, 208, CW, 32);
         g.setColor(new Color(200, 150, 50)); g.fillRect(-OX, 208, CW, 1); g.setColor(new Color(110, 70, 25)); g.fillRect(-OX, 209, CW, 1);
         int totalBet = 0; for (Seat s : seats) if (s.human) totalBet += s.bet;
-        text(g, "COINS $" + human.money, 6, 222, GOLD);
-        text(g, "BET $" + (state == State.BETTING ? currentBet : totalBet), 6, 233, WHITE);
+        gameText(g, "COINS $" + human.money, 6, 222, GOLD);
+        gameText(g, "BET $" + (state == State.BETTING ? currentBet : totalBet), 6, 233, WHITE);
         if (state != State.GAME_OVER) for (Btn b : buttons()) drawButton(g, b);
         String msg = null;
         if (state == State.DEALING) msg = "DEALING...";
         else if (state == State.DEALER) msg = "DEALER'S TURN";
         else if (state == State.TURNS && !humanTurn()) msg = curHand() == null ? "" : curHand().name + " IS PLAYING...";
-        if (msg != null) ctext(g, msg, 190, 228, GRAY);
+        if (msg != null) gameCtext(g, msg, 190, 228, GRAY);
     }
 
     void drawButton(Graphics2D g, Btn b) {
@@ -946,8 +1170,12 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         }
         g.setColor(lerp(ring, Color.BLACK, 0.35f)); g.fillOval(cx - 10, cy - 10, 20, 20);
         g.setColor(face); g.fillOval(cx - 9, cy - 9, 18, 18);
-        float re = rankEm();
-        textO(g, c.label, cx - tw(c.label, re, false) / 2, cy + (bodyFont != null ? re * 0.45f : 4), ink, null, re, false);
+        float re = gameRankEm() + 1;
+        float baseline = cy + (bodyFont != null
+            ? (sized(bodyFont, re * K).getLineMetrics(c.label, FRC).getAscent()
+                - sized(bodyFont, re * K).getLineMetrics(c.label, FRC).getDescent()) / (2 * K)
+            : 3.5f * re / 6f);
+        textO(g, c.label, cx - tw(c.label, re, false) / 2, baseline, ink, null, re, false);
         if (hover) { g.setColor(WHITE); g.drawOval(cx - r - 1, cy - r - 1, 2 * r + 2, 2 * r + 2); }
     }
 
@@ -963,6 +1191,50 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         ctext(g, "H HIT  S STAND  D DOUBLE  P SPLIT  SPACE NEXT", 160, 204, GRAY);
         ctext(g, DECKS + " DECKS - BLACKJACK PAYS 3 TO 2 - START WITH $" + START_MONEY, 160, 216, new Color(140, 140, 170));
         ctext(g, "F11 FULLSCREEN   ESC MENU / QUIT", 160, 228, new Color(140, 140, 170));
+    }
+
+    /** The HOW TO PLAY screen: a panel of rules text, one page at a time. */
+    void drawHowTo(Graphics2D g) {
+        g.setColor(new Color(0, 0, 20, 185)); g.fillRect(-OX, -OY, CW, CH);
+        g.setColor(new Color(150, 110, 30)); g.fillRect(11, 9, 298, 198);
+        g.setColor(new Color(14, 18, 46)); g.fillRect(12, 10, 296, 196);
+        g.setColor(new Color(60, 70, 130)); g.drawRect(15, 13, 289, 189);
+        String[] pg = HOW_TO_PAGES[howPage];
+        htext(g, "HOW TO PLAY", 160, 34, GOLD, BANNER_SMALL_EM);
+        ctext(g, "PAGE " + (howPage + 1) + "/" + HOW_TO_PAGES.length + " - " + pg[0], 160, 49, WHITE);
+        g.setColor(new Color(150, 110, 30)); g.fillRect(24, 54, 272, 1);
+        List<Object[]> rows = new ArrayList<>();                          // {text, indent, colour}
+        float units = 0;
+        for (int i = 1; i < pg.length; i++) {
+            String t = pg[i];
+            if (t.isEmpty()) { rows.add(new Object[]{"", 0, WHITE}); units += 0.5f; continue; }
+            boolean head = t.startsWith("# ");
+            if (head) t = t.substring(2);
+            int hang = !head && (t.startsWith("- ") || t.matches("\\d\\. .*")) ? 10 : 0;
+            List<String> ls = wrap(t, 270, 270 - hang);
+            for (int j = 0; j < ls.size(); j++) { rows.add(new Object[]{ls.get(j), j == 0 ? 0 : hang, head ? GOLD : WHITE}); units += 1; }
+        }
+        float lh = Math.min(10f, 128f / Math.max(1f, units)), y = 66;     // squeeze the lines if a page is too long
+        for (Object[] r : rows) {
+            String t = (String) r[0];
+            if (t.isEmpty()) y += lh / 2; else { text(g, t, 24 + (Integer) r[1], Math.round(y), (Color) r[2]); y += lh; }
+        }
+        int n = HOW_TO_PAGES.length, x0 = 160 - (n * 10 - 4) / 2;
+        for (int i = 0; i < n; i++) { g.setColor(i == howPage ? GOLD : new Color(70, 76, 120)); g.fillRect(x0 + i * 10, 199, 6, 3); }
+        for (Btn b : buttons()) drawButton(g, b);
+    }
+
+    /** Word-wraps s to the given pixel widths (first line, then every following line). */
+    List<String> wrap(String s, float firstW, float restW) {
+        List<String> out = new ArrayList<>();
+        StringBuilder cur = new StringBuilder();
+        for (String w : s.split(" ")) {
+            String t = cur.length() == 0 ? w : cur + " " + w;
+            if (cur.length() > 0 && tw(t, BODY_EM, false) > (out.isEmpty() ? firstW : restW)) { out.add(cur.toString()); cur = new StringBuilder(w); }
+            else cur = new StringBuilder(t);
+        }
+        if (cur.length() > 0) out.add(cur.toString());
+        return out;
     }
 
     /** Drawn at full resolution under a K-times scale (canvas coordinates). */
@@ -986,7 +1258,13 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
             case MENU:
                 b.add(new Btn("SOLO - YOU VS DEALER", 50, 112, 220, 22, true, () -> startGame(false)));
                 b.add(new Btn("WITH AI - 4 BOTS", 50, 140, 220, 22, true, () -> startGame(true)));
-                b.add(new Btn("QUIT", 50, 168, 220, 22, true, () -> System.exit(0)));
+                b.add(new Btn("HOW TO PLAY", 50, 168, 108, 22, true, () -> { howPage = 0; state = State.HOW_TO; }));
+                b.add(new Btn("QUIT", 162, 168, 108, 22, true, () -> System.exit(0)));
+                break;
+            case HOW_TO:
+                b.add(new Btn("BACK", 24, 212, 64, 20, howPage > 0, () -> howPage--));
+                b.add(new Btn("MENU", 128, 212, 64, 20, true, () -> state = State.MENU));
+                b.add(new Btn("NEXT", 232, 212, 64, 20, howPage < HOW_TO_PAGES.length - 1, () -> howPage++));
                 break;
             case BETTING: {
                 boolean room = currentBet < human.money;
@@ -1048,6 +1326,9 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
             case KeyEvent.VK_P: split(); break;
             case KeyEvent.VK_1: if (state == State.MENU) startGame(false); break;
             case KeyEvent.VK_2: if (state == State.MENU) startGame(true); break;
+            case KeyEvent.VK_3: if (state == State.MENU) { howPage = 0; state = State.HOW_TO; } break;
+            case KeyEvent.VK_LEFT: if (state == State.HOW_TO && howPage > 0) howPage--; break;
+            case KeyEvent.VK_RIGHT: if (state == State.HOW_TO && howPage < HOW_TO_PAGES.length - 1) howPage++; break;
             case KeyEvent.VK_SPACE: case KeyEvent.VK_ENTER:
                 if (state == State.BETTING) startRound();
                 else if (state == State.SETTLE) nextRound();
