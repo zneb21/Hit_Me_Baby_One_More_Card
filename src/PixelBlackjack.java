@@ -218,6 +218,9 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         return f;
     }
     static float rankEm() { return bodyFont != null ? RANK_EM : 6f; }
+    static float gameBodyEm() { return BODY_EM - 2; }
+    static float gameRankEm() { return bodyFont != null ? RANK_EM - 2 : 4f; }
+    boolean tableScreen() { return state == State.BETTING || state == State.DEALING || state == State.TURNS || state == State.DEALER || state == State.SETTLE; }
 
     // =====================================================================================
     //  DATA CLASSES
@@ -712,6 +715,8 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
     }
     void text(Graphics2D g, String s, int x, int y, Color c) { textO(g, s, x, y, c, OUTLINE, BODY_EM, false); }
     void ctext(Graphics2D g, String s, int cx, int y, Color c) { textO(g, s, cx - tw(s, BODY_EM, false) / 2, y, c, OUTLINE, BODY_EM, false); }
+    void gameText(Graphics2D g, String s, int x, int y, Color c) { float em = gameBodyEm(); textO(g, s, x, y, c, OUTLINE, em, false); }
+    void gameCtext(Graphics2D g, String s, int cx, int y, Color c) { float em = gameBodyEm(); textO(g, s, cx - tw(s, em, false) / 2, y, c, OUTLINE, em, false); }
     void htext(Graphics2D g, String s, int cx, int y, Color c, float em) { textO(g, s, cx - tw(s, em, true) / 2, y, c, OUTLINE, em, true); }
 
     void flushText(Graphics2D g, List<TextCmd> list, float dx, float dy) {
@@ -1007,7 +1012,8 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
     void drawTexts(Graphics2D g) {
         for (FT t : texts) {
             int a = Math.min(255, t.life * 8);
-            textO(g, t.s, t.x - tw(t.s, BODY_EM, false) / 2, t.y, new Color(t.c.getRed(), t.c.getGreen(), t.c.getBlue(), a), new Color(0, 0, 0, a), BODY_EM, false);
+            float em = tableScreen() ? gameBodyEm() : BODY_EM;
+            textO(g, t.s, t.x - tw(t.s, em, false) / 2, t.y, new Color(t.c.getRed(), t.c.getGreen(), t.c.getBlue(), a), new Color(0, 0, 0, a), em, false);
         }
     }
 
@@ -1015,6 +1021,7 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         if (banner == null) return;
         int age = banner.max - banner.life;
         float base = banner.text.length() > 11 ? BANNER_SMALL_EM : BANNER_EM;
+        if (tableScreen()) base = Math.max(1, base - 2);
         float s = 1f + Math.max(0, 8 - age) * 0.12f, a = banner.life < 15 ? banner.life / 15f : 1f, em = base * s;
         Color c = new Color(banner.c.getRed(), banner.c.getGreen(), banner.c.getBlue(), (int) (255 * a));
         textO(g, banner.text, 160 - tw(banner.text, em, true) / 2, 76 + em * 0.4f, c, new Color(0, 0, 0, (int) (230 * a)), em, true);
@@ -1030,7 +1037,7 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
             g.setColor(new Color(50, 40, 40)); g.drawRect(x, y, CARD_W - 1, CARD_H - 1);
             Color col = (c.suit == 1 || c.suit == 2) ? new Color(200, 35, 50) : new Color(30, 30, 45);
             String lab = c.label();
-            float re = rankEm(); float rw = tw(lab, re, false);
+            float re = gameRankEm(); float rw = tw(lab, re, false);
             textO(g, lab, x + (rw > 8 ? 1 : 2), y + (bodyFont != null ? 2 + re * 0.9f : 9), col, null, re, false);
             sprite(g, SUIT[c.suit], "#", new Color[]{col}, x + 4, y + 12, 1);
         } else {
@@ -1082,7 +1089,7 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         if (!isDealer && n == 0) { g.setColor(new Color(214, 170, 50, 150)); g.drawOval(s.x - 19, s.y + 2, 38, 22); }
         if (!isDealer) {
             Color nc = active ? (tick / 8 % 2 == 0 ? WHITE : GOLD) : (s.human ? GOLD : GRAY);
-            ctext(g, s.name, s.x, s.y - 5, nc);
+            gameCtext(g, s.name, s.x, s.y - 5, nc);
             if (active) { g.setColor(GOLD); g.fillRect(s.x - 1, s.y - 16, 3, 1); g.fillRect(s.x, s.y - 15, 1, 1); }
         }
         int w = CARD_W + (Math.max(n, 1) - 1) * CARD_STEP, sx = s.x - w / 2;
@@ -1104,14 +1111,14 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
                 v = "" + s.value();
                 if (s.bust) c = RED; else if (s.isBlackjack()) { v = "21 BJ!"; c = GOLD; }
             }
-            ctext(g, v, s.x, s.y + CARD_H + 9, c);
+            gameCtext(g, v, s.x, s.y + CARD_H + 9, c);
         }
         if (!isDealer) {
             if (state == State.SETTLE && !s.result.isEmpty()) {
                 String t = s.result + (s.lastNet == 0 ? "" : (s.lastNet > 0 ? " +$" : " -$") + Math.abs(s.lastNet));
-                ctext(g, t, s.x, s.y + CARD_H + 18, s.lastNet > 0 ? GOLD : s.lastNet < 0 ? RED : GRAY);
-            } else if (state == State.BETTING && s.human) ctext(g, "BET $" + currentBet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
-            else if (s.bet > 0) ctext(g, "BET $" + s.bet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
+                gameCtext(g, t, s.x, s.y + CARD_H + 18, s.lastNet > 0 ? GOLD : s.lastNet < 0 ? RED : GRAY);
+            } else if (state == State.BETTING && s.human) gameCtext(g, "BET $" + currentBet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
+            else if (s.bet > 0) gameCtext(g, "BET $" + s.bet, s.x, s.y + CARD_H + 18, new Color(255, 240, 160));
         }
     }
 
@@ -1119,19 +1126,19 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         drawShoe(g);                                                          // under the cards, so dealt cards slide out over it
         for (Seat s : seats) drawSeat(g, s, false);
         drawSeat(g, dealer, true);
-        ctext(g, "" + shoe.size(), SHOE_X + 7, SHOE_Y - 14, WHITE);          // cards left in the shoe
+        gameCtext(g, "" + shoe.size(), SHOE_X + 7, SHOE_Y - 14, WHITE);      // cards left in the shoe
         // bottom bar
         g.setColor(new Color(28, 14, 8, 238)); g.fillRect(-OX, 208, CW, 32);
         g.setColor(new Color(200, 150, 50)); g.fillRect(-OX, 208, CW, 1); g.setColor(new Color(110, 70, 25)); g.fillRect(-OX, 209, CW, 1);
         int totalBet = 0; for (Seat s : seats) if (s.human) totalBet += s.bet;
-        text(g, "COINS $" + human.money, 6, 222, GOLD);
-        text(g, "BET $" + (state == State.BETTING ? currentBet : totalBet), 6, 233, WHITE);
+        gameText(g, "COINS $" + human.money, 6, 222, GOLD);
+        gameText(g, "BET $" + (state == State.BETTING ? currentBet : totalBet), 6, 233, WHITE);
         if (state != State.GAME_OVER) for (Btn b : buttons()) drawButton(g, b);
         String msg = null;
         if (state == State.DEALING) msg = "DEALING...";
         else if (state == State.DEALER) msg = "DEALER'S TURN";
         else if (state == State.TURNS && !humanTurn()) msg = curHand() == null ? "" : curHand().name + " IS PLAYING...";
-        if (msg != null) ctext(g, msg, 190, 228, GRAY);
+        if (msg != null) gameCtext(g, msg, 190, 228, GRAY);
     }
 
     void drawButton(Graphics2D g, Btn b) {
@@ -1163,8 +1170,15 @@ public class PixelBlackjack extends JPanel implements ActionListener, MouseListe
         }
         g.setColor(lerp(ring, Color.BLACK, 0.35f)); g.fillOval(cx - 10, cy - 10, 20, 20);
         g.setColor(face); g.fillOval(cx - 9, cy - 9, 18, 18);
-        float re = rankEm();
-        textO(g, c.label, cx - tw(c.label, re, false) / 2, cy + (bodyFont != null ? re * 0.45f : 4), ink, null, re, false);
+        float re = gameRankEm() + 1;
+        float baseline;
+        if (bodyFont != null) {
+            java.awt.font.LineMetrics metrics = sized(bodyFont, re * K).getLineMetrics(c.label, FRC);
+            baseline = cy + (metrics.getAscent() - metrics.getDescent()) / (2 * K);
+        } else {
+            baseline = cy + 3.5f * re / 6f;
+        }
+        textO(g, c.label, cx - tw(c.label, re, false) / 2, baseline, ink, null, re, false);
         if (hover) { g.setColor(WHITE); g.drawOval(cx - r - 1, cy - r - 1, 2 * r + 2, 2 * r + 2); }
     }
 
