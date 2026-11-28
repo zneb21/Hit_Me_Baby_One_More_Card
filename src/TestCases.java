@@ -47,7 +47,7 @@ public class TestCases {
       check("Dealer score hides the hidden card", "10 + ?", dealer3.getScoreText());
 
       //7. A bet of 0 is not allowed
-      Player player1 = new Player("Test", 100);
+      Player player1 = new Player("Test", 100, 2);
       check("Bet of 0 is rejected", "InvalidBetException", tryBet(player1, 0));
 
       //8. A bet bigger than the chips is not allowed
@@ -66,19 +66,58 @@ public class TestCases {
       }
       check("Double down without enough chips", "InvalidBetException", result);
 
-      //11. Each side gets 2 cards when a round starts
-      BlackjackGame game = new BlackjackGame("Test");
+      //11. Everyone gets 2 cards when a round starts (you + 2 bots + dealer = 8 cards)
+      BlackjackGame game = new BlackjackGame("Test", 2);
       try {
          game.startRound(50);
       } catch (InvalidBetException e) {
          System.out.println("Unexpected error: " + e.getMessage());
       }
-      check("Player gets 2 cards on the deal", "2", "" + game.getPlayer().getHand().size());
+      for (int i = 0; i < 8; i++) {
+         game.step();   //each step deals one card
+      }
+      check("Player gets 2 cards on the deal", "2", "" + game.getHuman().getHand().size());
+      check("Each bot gets 2 cards on the deal", "2 2", game.getPlayers().get(0).getHand().size() + " " + game.getPlayers().get(2).getHand().size());
       check("Dealer gets 2 cards on the deal", "2", "" + game.getDealer().getHand().size());
 
       //12. A new deck has 52 cards
       Deck deck = new Deck();
       check("New deck has 52 cards", "52", "" + deck.cardsLeft());
+
+      //13. Choosing 4 bots fills all 5 seats, and you sit in the middle
+      BlackjackGame fullTable = new BlackjackGame("Test", 4);
+      check("4 bots + you = 5 players", "5", "" + fullTable.getPlayers().size());
+      check("You sit in the middle seat", "2", "" + fullTable.getHuman().getSeat());
+
+      //14. Each kind of bot decides differently on the same hand (polymorphism)
+      Bot normal = new Bot("A", 100, 0);
+      Bot careful = new CarefulBot("B", 100, 1);
+      Bot risky = new RiskyBot("C", 100, 3);
+      Bot[] bots = {normal, careful, risky};
+      for (int i = 0; i < bots.length; i++) {
+         bots[i].takeCard(new Card("10", "Spades"));
+         bots[i].takeCard(new Card("5", "Hearts"));   //everyone has 15
+      }
+      check("Normal bot hits 15 vs dealer 10", "true", "" + normal.wantsToHit(10));
+      check("Careful bot stands on 15", "false", "" + careful.wantsToHit(10));
+      check("Risky bot hits 15", "true", "" + risky.wantsToHit(10));
+      check("Normal bot stands 15 vs dealer 5", "false", "" + normal.wantsToHit(5));
+
+      //15. A full round is saved in the history
+      BlackjackGame oneRound = new BlackjackGame("Test", 0);
+      try {
+         oneRound.startRound(50);
+      } catch (InvalidBetException e) {
+         System.out.println("Unexpected error: " + e.getMessage());
+      }
+      for (int i = 0; i < 4; i++) {
+         oneRound.step();   //deal 4 cards
+      }
+      oneRound.stand();
+      for (int i = 0; i < 20; i++) {
+         oneRound.step();   //the dealer plays
+      }
+      check("One round is saved in the history", "1", "" + oneRound.getHistory().size());
 
       System.out.println("================================");
       System.out.println("Passed: " + passed + "   Failed: " + failed);

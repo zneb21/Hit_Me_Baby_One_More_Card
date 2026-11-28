@@ -1,164 +1,350 @@
-//The rules of the game and the order of turns. There is no window code in here.
+import java.util.ArrayList;
+
+//The rules of the game and the order of turns. There is no drawing code in here.
+//The screen calls step() over and over, and each call does ONE thing (deal one card,
+//let one bot act, let the dealer act...). That way every card can be animated.
 public class BlackjackGame {
-   public static final int STARTING_CHIPS = 1000;
-   public static final int MIN_BET = 5;
-   private static final int RESHUFFLE_LIMIT = 15;
+   public static final int STARTING_CHIPS = 500;
+   public static final int MIN_BET = 10;
+   private static final int RESHUFFLE_LIMIT = 30;
+
+   //The parts of a round, in order
+   public static final int BETTING = 0;
+   public static final int DEALING = 1;
+   public static final int PLAYER_TURNS = 2;
+   public static final int DEALER_TURN = 3;
+   public static final int ROUND_OVER = 4;
 
    private Deck deck;
-   private Player player;
    private Dealer dealer;
-   private boolean roundActive;   //true from Deal until the round is over
-   private String message;        //the text shown in the middle of the table
+   private Player human;
+   private ArrayList<Player> players = new ArrayList<Player>();             //left to right around the table
+   private ArrayList<RoundResult> history = new ArrayList<RoundResult>();   //the human's finished rounds
+   private int phase;
+   private int turn;           //index in players of whose turn it is
+   private int cardsDealt;     //how many cards have been dealt at the start of this round
+   private int roundNumber;
+   private int bestChips;
 
-   public BlackjackGame(String playerName) {
+   public BlackjackGame(String playerName, int botCount) {
       deck = new Deck();
-      player = new Player(playerName, STARTING_CHIPS);
       dealer = new Dealer();
-      roundActive = false;
-      message = "Place your bet, then press Deal.";
+
+      //The human always sits in the middle seat (2). Bots fill the seats around them.
+      Player[] seats = new Player[5];
+      seats[2] = new Player(playerName, STARTING_CHIPS, 2);
+      human = seats[2];
+      if (botCount >= 1) {
+         seats[1] = new CarefulBot("RUBY", STARTING_CHIPS, 1);
+      }
+      if (botCount >= 2) {
+         seats[3] = new RiskyBot("OTTO", STARTING_CHIPS, 3);
+      }
+      if (botCount >= 3) {
+         seats[0] = new Bot("MAE", STARTING_CHIPS, 0);
+      }
+      if (botCount >= 4) {
+         seats[4] = new RiskyBot("JUNO", STARTING_CHIPS, 4);
+      }
+      for (int i = 0; i < seats.length; i++) {
+         if (seats[i] != null) {
+            players.add(seats[i]);
+         }
+      }
+
+      phase = BETTING;
+      roundNumber = 0;
+      bestChips = STARTING_CHIPS;
    }
 
-   public Player getPlayer() {
-      return player;
-   }
-
+   // ---------------- getters ----------------
    public Dealer getDealer() {
       return dealer;
    }
 
-   public boolean isRoundActive() {
-      return roundActive;
+   public Player getHuman() {
+      return human;
    }
 
-   public String getMessage() {
-      return message;
+   public ArrayList<Player> getPlayers() {
+      return players;
    }
 
-   //The game is over when the player cannot afford the smallest chip
+   public ArrayList<RoundResult> getHistory() {
+      return history;
+   }
+
+   public int getPhase() {
+      return phase;
+   }
+
+   public int getRoundNumber() {
+      return roundNumber;
+   }
+
+   public int getBestChips() {
+      return bestChips;
+   }
+
+   public int getCardsLeft() {
+      return deck.cardsLeft();
+   }
+
+   //The player whose turn it is, or null when no player is playing
+   public Player getCurrentPlayer() {
+      if (phase == PLAYER_TURNS && turn < players.size()) {
+         return players.get(turn);
+      }
+      return null;
+   }
+
+   public boolean isHumanTurn() {
+      return getCurrentPlayer() == human;
+   }
+
+   //The human cannot afford the smallest bet any more
    public boolean isGameOver() {
-      return !roundActive && player.getChips() < MIN_BET;
+      return phase == ROUND_OVER && human.getChips() < MIN_BET;
    }
 
-   public void startRound(int betAmount) throws InvalidBetException {
-      player.placeBet(betAmount);   //stops here if the bet is not allowed
+   // ---------------- starting a round ----------------
+   public void startRound(int bet) throws InvalidBetException {
+      human.placeBet(bet);   //stops here if the bet is not allowed
+
+      for (int i = 0; i < players.size(); i++) {
+         Player p = players.get(i);
+         if (p.isBot()) {
+            Bot bot = (Bot) p;
+            if (bot.getChips() < MIN_BET) {
+               bot.resetChips(STARTING_CHIPS);   //a broke bot buys more chips
+            }
+            bot.placeBet(bot.chooseBet());
+         }
+      }
 
       if (deck.cardsLeft() < RESHUFFLE_LIMIT) {
          deck.reset();
       }
-      player.clearHand();
+      for (int i = 0; i < players.size(); i++) {
+         players.get(i).clearHand();
+      }
       dealer.clearHand();
 
-      //Two cards each. The dealer's second card is dealt face down.
-      player.takeCard(deck.drawCard());
-      dealer.takeCard(deck.drawCard());
-      player.takeCard(deck.drawCard());
-      Card hiddenCard = deck.drawCard();
-      hiddenCard.setFaceUp(false);
-      dealer.takeCard(hiddenCard);
+      roundNumber++;
+      cardsDealt = 0;
+      phase = DEALING;
+   }
 
-      roundActive = true;
-      message = "Your turn. Hit or stand?";
+   // ---------------- one step of the round ----------------
+   public void step() {
+      if (phase == DEALING) {
+         dealNextCard();
+      } else if (phase == PLAYER_TURNS) {
+         botStep();
+      } else if (phase == DEALER_TURN) {
+         dealerStep();
+      }
+   }
 
-      //If anyone has blackjack the round ends right away
-      if (player.getHand().isBlackjack() || dealer.getHand().isBlackjack()) {
+   //Deals one card: every player, then the dealer, two times around the table
+   private void dealNextCard() {
+      int seatsInRound = players.size() + 1;
+      int index = cardsDealt % seatsInRound;
+      Card card = deck.drawCard();
+
+      if (index < players.size()) {
+         players.get(index).takeCard(card);
+      } else {
+         if (cardsDealt >= seatsInRound) {
+            card.setFaceUp(false);   //the dealer's second card is dealt face down
+         }
+         dealer.takeCard(card);
+      }
+      cardsDealt++;
+
+      if (cardsDealt == seatsInRound * 2) {
+         afterDeal();
+      }
+   }
+
+   private void afterDeal() {
+      //If the dealer has blackjack, the round ends right away
+      if (dealer.getHand().isBlackjack()) {
+         finishRound();
+         return;
+      }
+      //A player with blackjack does not need to play
+      for (int i = 0; i < players.size(); i++) {
+         if (players.get(i).getHand().isBlackjack()) {
+            players.get(i).setFinished(true);
+         }
+      }
+      phase = PLAYER_TURNS;
+      turn = 0;
+      skipFinishedPlayers();
+   }
+
+   //A bot takes one action: hit or stand
+   private void botStep() {
+      Player current = getCurrentPlayer();
+      if (current == null || !current.isBot()) {
+         return;   //it is the human's turn, so wait for a button click
+      }
+      Bot bot = (Bot) current;
+      int dealerCard = dealer.getHand().getCards().get(0).getValue();
+      if (bot.wantsToHit(dealerCard)) {
+         bot.takeCard(deck.drawCard());
+         if (!bot.canHit()) {
+            bot.setFinished(true);   //bust or 21
+         }
+      } else {
+         bot.setFinished(true);
+      }
+      skipFinishedPlayers();
+   }
+
+   //The dealer takes one action: show the hidden card, or take one card, or finish
+   private void dealerStep() {
+      if (dealer.getHand().hasHiddenCard()) {
+         dealer.getHand().showAllCards();
+      } else if (dealer.canHit() && someoneStillIn()) {
+         dealer.takeCard(deck.drawCard());
+      } else {
          finishRound();
       }
    }
 
+   //Is there at least one player who did not bust? If everyone busted, the dealer does not draw.
+   private boolean someoneStillIn() {
+      for (int i = 0; i < players.size(); i++) {
+         if (!players.get(i).getHand().isBust()) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   //Moves the turn past players who are already finished
+   private void skipFinishedPlayers() {
+      while (turn < players.size() && players.get(turn).isFinished()) {
+         turn++;
+      }
+      if (turn >= players.size()) {
+         phase = DEALER_TURN;
+      }
+   }
+
+   // ---------------- the human's buttons ----------------
    public void hit() {
-      if (!roundActive) {
+      if (!isHumanTurn()) {
          return;
       }
-      player.takeCard(deck.drawCard());
-
-      if (player.getHand().isBust()) {
-         finishRound();
-      } else if (!player.canHit()) {
-         stand();   //the player has 21, so there is nothing left to do
+      human.takeCard(deck.drawCard());
+      if (!human.canHit()) {
+         human.setFinished(true);   //bust or 21
       }
+      skipFinishedPlayers();
    }
 
    public void stand() {
-      if (!roundActive) {
+      if (!isHumanTurn()) {
          return;
       }
-      playDealerTurn();
-      finishRound();
+      human.setFinished(true);
+      skipFinishedPlayers();
    }
 
-   //Double down is only allowed on the first two cards, and only if the player has enough chips
+   //Double down is only allowed on the first two cards
    public boolean canDoubleDown() {
-      return roundActive && player.getHand().size() == 2 && player.getChips() >= player.getBet();
+      return isHumanTurn() && human.getHand().size() == 2 && human.getChips() >= human.getBet();
    }
 
    public void doubleDown() throws InvalidBetException {
-      if (!roundActive) {
+      if (!isHumanTurn()) {
          return;
       }
-      player.doubleBet();
-      player.takeCard(deck.drawCard());   //exactly one more card
-
-      if (player.getHand().isBust()) {
-         finishRound();
-      } else {
-         stand();
-      }
+      human.doubleBet();
+      human.takeCard(deck.drawCard());   //exactly one more card, then the turn is over
+      human.setFinished(true);
+      skipFinishedPlayers();
    }
 
-   private void playDealerTurn() {
-      dealer.getHand().showAllCards();
-      while (dealer.canHit()) {
-         dealer.takeCard(deck.drawCard());
-      }
-   }
-
-   //Compare the hands and pay the player
+   // ---------------- end of the round ----------------
    private void finishRound() {
       dealer.getHand().showAllCards();
-
-      int bet = player.getBet();
-      int playerTotal = player.getHand().getTotal();
-      int dealerTotal = dealer.getHand().getTotal();
-      boolean playerBlackjack = player.getHand().isBlackjack();
-      boolean dealerBlackjack = dealer.getHand().isBlackjack();
-
-      if (player.getHand().isBust()) {
-         message = "Bust. You lose " + bet + ".";
-      } else if (playerBlackjack && dealerBlackjack) {
-         player.collect(bet);
-         message = "Both have blackjack. Push.";
-      } else if (playerBlackjack) {
-         int winnings = bet * 3 / 2;   //blackjack pays 3 to 2
-         player.collect(bet + winnings);
-         message = "Blackjack! You win " + winnings + ".";
-      } else if (dealerBlackjack) {
-         message = "Dealer has blackjack. You lose " + bet + ".";
-      } else if (dealerTotal > 21) {
-         player.collect(bet * 2);
-         message = "Dealer busts. You win " + bet + ".";
-      } else if (playerTotal > dealerTotal) {
-         player.collect(bet * 2);
-         message = "You win " + bet + ".";
-      } else if (playerTotal < dealerTotal) {
-         message = "Dealer wins. You lose " + bet + ".";
-      } else {
-         player.collect(bet);
-         message = "Push. Your bet is returned.";
+      for (int i = 0; i < players.size(); i++) {
+         payPlayer(players.get(i));
       }
-
-      roundActive = false;
-      if (isGameOver()) {
-         message = message + " You are out of chips.";
+      phase = ROUND_OVER;
+      if (human.getChips() > bestChips) {
+         bestChips = human.getChips();
       }
    }
 
-   //Start over with full chips
-   public void resetGame() {
-      deck.reset();
-      player.resetChips(STARTING_CHIPS);
-      player.clearHand();
-      dealer.clearHand();
-      roundActive = false;
-      message = "Place your bet, then press Deal.";
+   //Compares one player's hand with the dealer's and pays them
+   private void payPlayer(Player p) {
+      int bet = p.getBet();
+      int total = p.getHand().getTotal();
+      int dealerTotal = dealer.getHand().getTotal();
+      boolean blackjack = p.getHand().isBlackjack();
+      boolean dealerBlackjack = dealer.getHand().isBlackjack();
+      String result;
+      int payout = 0;
+
+      if (p.getHand().isBust()) {
+         result = "BUST";
+      } else if (blackjack && dealerBlackjack) {
+         result = "PUSH";
+         payout = bet;
+      } else if (blackjack) {
+         result = "BLACKJACK";
+         payout = bet + bet * 3 / 2;   //blackjack pays 3 to 2
+      } else if (dealerBlackjack) {
+         result = "LOSE";
+      } else if (dealerTotal > 21 || total > dealerTotal) {
+         result = "WIN";
+         payout = bet * 2;
+      } else if (total == dealerTotal) {
+         result = "PUSH";
+         payout = bet;
+      } else {
+         result = "LOSE";
+      }
+
+      p.collect(payout);
+      p.setResult(result);
+      if (p == human) {
+         history.add(new RoundResult(roundNumber, result, payout - bet));
+      }
+   }
+
+   //Back to betting for the next round (the cards stay on the table until the next deal)
+   public void nextRound() {
+      if (phase == ROUND_OVER && !isGameOver()) {
+         phase = BETTING;
+      }
+   }
+
+   // ---------------- stats for the game over screen ----------------
+   public int countResults(String result) {
+      int count = 0;
+      for (int i = 0; i < history.size(); i++) {
+         if (history.get(i).getResult().equals(result)) {
+            count++;
+         }
+      }
+      return count;
+   }
+
+   public int getWins() {
+      return countResults("WIN") + countResults("BLACKJACK");
+   }
+
+   public int getLosses() {
+      return countResults("LOSE") + countResults("BUST");
+   }
+
+   public int getPushes() {
+      return countResults("PUSH");
    }
 }
