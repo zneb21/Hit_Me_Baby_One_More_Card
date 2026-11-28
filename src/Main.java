@@ -1,16 +1,37 @@
+import java.awt.Dimension;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 
-//Starting point of the program
+//Starting point of the program: loads the art and opens the window
 public class Main {
    public static void main(String[] args) {
-      String name = JOptionPane.showInputDialog(null, "Enter your name:", "Blackjack", JOptionPane.QUESTION_MESSAGE);
-
-      //Use "Player" if the name is left empty or Cancel is pressed
-      if (name == null || name.trim().equals("")) {
-         name = "Player";
+      try {
+         Art.load();
+      } catch (Exception e) {
+         JOptionPane.showMessageDialog(null, "Could not load the game art.\n" + e.getMessage());
+         return;
       }
 
-      GameWindow window = new GameWindow(name.trim());
+      //Make the window 3 times the game's size, or smaller if it does not fit on the screen
+      //(the usable area is the screen without the taskbar)
+      Rectangle area = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+      int scale = 3;
+      while (scale > 1 && (GamePanel.WIDTH * scale + 40 > area.width || GamePanel.HEIGHT * scale + 80 > area.height)) {
+         scale--;
+      }
+
+      GamePanel panel = new GamePanel();
+      panel.setPreferredSize(new Dimension(GamePanel.WIDTH * scale, GamePanel.HEIGHT * scale));
+
+      JFrame window = new JFrame("Blackjack");
+      window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+      window.add(panel);
+      window.pack();
+      //put the window in the middle of the usable area
+      window.setLocation(area.x + (area.width - window.getWidth()) / 2, area.y + (area.height - window.getHeight()) / 2);
       window.setVisible(true);
+      panel.requestFocusInWindow();
    }
 }
