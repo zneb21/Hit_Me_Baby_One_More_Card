@@ -1,0 +1,106 @@
+//Tests the game rules in the console, without opening the window
+public class TestCases {
+   static int passed = 0;
+   static int failed = 0;
+
+   public static void main(String[] args) {
+      System.out.println("===== BLACKJACK TEST CASES =====");
+
+      //1. Ace + King is blackjack
+      Hand hand1 = new Hand();
+      hand1.addCard(new Card("A", "Spades"));
+      hand1.addCard(new Card("K", "Hearts"));
+      check("Ace + King is blackjack", "true", "" + hand1.isBlackjack());
+
+      //2. Ace + Ace + 9 is 21 (one Ace counts as 1)
+      Hand hand2 = new Hand();
+      hand2.addCard(new Card("A", "Spades"));
+      hand2.addCard(new Card("A", "Clubs"));
+      hand2.addCard(new Card("9", "Hearts"));
+      check("Ace + Ace + 9 totals 21", "21", "" + hand2.getTotal());
+
+      //3. King + Queen + 5 is a bust
+      Hand hand3 = new Hand();
+      hand3.addCard(new Card("K", "Spades"));
+      hand3.addCard(new Card("Q", "Clubs"));
+      hand3.addCard(new Card("5", "Hearts"));
+      check("King + Queen + 5 is a bust", "true", "" + hand3.isBust());
+
+      //4. Dealer hits on 16
+      Dealer dealer1 = new Dealer();
+      dealer1.takeCard(new Card("10", "Spades"));
+      dealer1.takeCard(new Card("6", "Hearts"));
+      check("Dealer hits on 16", "true", "" + dealer1.canHit());
+
+      //5. Dealer stands on 17
+      Dealer dealer2 = new Dealer();
+      dealer2.takeCard(new Card("10", "Spades"));
+      dealer2.takeCard(new Card("7", "Hearts"));
+      check("Dealer stands on 17", "false", "" + dealer2.canHit());
+
+      //6. Dealer hides the face-down card in its score
+      Dealer dealer3 = new Dealer();
+      dealer3.takeCard(new Card("10", "Spades"));
+      Card hidden = new Card("9", "Hearts");
+      hidden.setFaceUp(false);
+      dealer3.takeCard(hidden);
+      check("Dealer score hides the hidden card", "10 + ?", dealer3.getScoreText());
+
+      //7. A bet of 0 is not allowed
+      Player player1 = new Player("Test", 100);
+      check("Bet of 0 is rejected", "InvalidBetException", tryBet(player1, 0));
+
+      //8. A bet bigger than the chips is not allowed
+      check("Bet over the chips is rejected", "InvalidBetException", tryBet(player1, 500));
+
+      //9. A normal bet is accepted and taken from the chips
+      check("Bet of 60 is accepted", "OK", tryBet(player1, 60));
+      check("Chips after betting 60 from 100", "40", "" + player1.getChips());
+
+      //10. Double down without enough chips is not allowed
+      String result = "OK";
+      try {
+         player1.doubleBet();
+      } catch (InvalidBetException e) {
+         result = "InvalidBetException";
+      }
+      check("Double down without enough chips", "InvalidBetException", result);
+
+      //11. Each side gets 2 cards when a round starts
+      BlackjackGame game = new BlackjackGame("Test");
+      try {
+         game.startRound(50);
+      } catch (InvalidBetException e) {
+         System.out.println("Unexpected error: " + e.getMessage());
+      }
+      check("Player gets 2 cards on the deal", "2", "" + game.getPlayer().getHand().size());
+      check("Dealer gets 2 cards on the deal", "2", "" + game.getDealer().getHand().size());
+
+      //12. A new deck has 52 cards
+      Deck deck = new Deck();
+      check("New deck has 52 cards", "52", "" + deck.cardsLeft());
+
+      System.out.println("================================");
+      System.out.println("Passed: " + passed + "   Failed: " + failed);
+   }
+
+   //Returns "OK" if the bet worked, or the name of the exception if it did not
+   static String tryBet(Player player, int amount) {
+      try {
+         player.placeBet(amount);
+         return "OK";
+      } catch (InvalidBetException e) {
+         return "InvalidBetException";
+      }
+   }
+
+   static void check(String name, String expected, String actual) {
+      if (expected.equals(actual)) {
+         System.out.println("[PASS] " + name);
+         passed++;
+      } else {
+         System.out.println("[FAIL] " + name + "  (expected " + expected + ", got " + actual + ")");
+         failed++;
+      }
+   }
+}
