@@ -22,9 +22,10 @@ New-Item -ItemType Directory -Force build\classes, build\jar, dist | Out-Null
 Write-Host "Compiling..."
 & "$jdkBin\javac.exe" --release 8 -Xlint:-options -d build\classes (Get-ChildItem src\*.java).FullName
 
-# 4. Put the .class files into one jar. Main is the class that starts the game.
+# 4. Put the .class files and the assets folder (pictures + fonts) into one jar.
+#    Main is the class that starts the game.
 Write-Host "Making the jar..."
-& "$jdkBin\jar.exe" --create --file build\jar\Blackjack.jar --main-class Main -C build\classes .
+& "$jdkBin\jar.exe" --create --file build\jar\Blackjack.jar --main-class Main -C build\classes . -C . assets
 Copy-Item build\jar\Blackjack.jar dist\Blackjack.jar
 
 # 5. Turn the jar into an .exe that includes its own Java, so it runs on any Windows PC
