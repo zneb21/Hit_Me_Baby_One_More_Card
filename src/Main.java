@@ -30,7 +30,9 @@ public class Main {
       window.add(panel);
       window.pack();
       //put the window in the middle of the usable area
-      window.setLocation(area.x + (area.width - window.getWidth()) / 2, area.y + (area.height - window.getHeight()) / 2);
+      int left = area.x + (area.width - window.getWidth()) / 2;
+      int top = area.y + (area.height - window.getHeight()) / 2;
+      window.setLocation(left, top);
       window.setVisible(true);
       panel.requestFocusInWindow();
    }

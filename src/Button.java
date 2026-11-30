@@ -72,6 +72,6 @@ public class Button {
       g.setColor(Palette.WOOD_DARK);
       g.fillRect(x, y + height - 2, width, 2);                //dark bottom edge
 
-      PixelFont.drawCentered(g, label, x + width / 2, y + height / 2 + 3, Art.bold, text);
+      PixelFont.drawCentered(g, label, x + width / 2, y + height / 2 + 3, Art.getBoldFont(), text);
    }
 }

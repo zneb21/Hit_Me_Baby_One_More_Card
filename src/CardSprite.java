@@ -4,6 +4,9 @@ import java.awt.image.BufferedImage;
 //A card picture on the table. It slides toward its target spot and flips over
 //when the card is turned face up.
 public class CardSprite {
+   private static final float SLIDE = 0.25f;   //each frame the card moves a quarter of the way to its target
+   private static final int FLIP_FRAMES = 12;  //a flip takes 12 frames; the picture swaps in the middle
+
    private Card card;
    private float x;
    private float y;
@@ -22,6 +25,10 @@ public class CardSprite {
       this.flipTimer = 0;
    }
 
+   public Card getCard() {
+      return card;
+   }
+
    public void moveTo(int newX, int newY) {
       targetX = newX;
       targetY = newY;
@@ -33,16 +40,16 @@ public class CardSprite {
 
    public void update() {
       //move a quarter of the way to the target each frame, so it slows down at the end
-      x = x + (targetX - x) * 0.25f;
-      y = y + (targetY - y) * 0.25f;
+      x = x + (targetX - x) * SLIDE;
+      y = y + (targetY - y) * SLIDE;
 
       //start flipping when the card was turned over in the game
       if (flipTimer == 0 && card.isFaceUp() != showingFace) {
-         flipTimer = 12;
+         flipTimer = FLIP_FRAMES;
       }
       if (flipTimer > 0) {
          flipTimer--;
-         if (flipTimer == 6) {
+         if (flipTimer == FLIP_FRAMES / 2) {
             showingFace = card.isFaceUp();   //halfway: swap to the other side
          }
       }
@@ -52,7 +59,8 @@ public class CardSprite {
       //while flipping, the card gets thin and then wide again
       int width = Art.CARD_WIDTH;
       if (flipTimer > 0) {
-         width = Art.CARD_WIDTH * Math.abs(flipTimer - 6) / 6;
+         int half = FLIP_FRAMES / 2;
+         width = Art.CARD_WIDTH * Math.abs(flipTimer - half) / half;
       }
       int drawX = Math.round(x) + (Art.CARD_WIDTH - width) / 2;
       int drawY = Math.round(y);

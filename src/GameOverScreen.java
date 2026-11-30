@@ -27,15 +27,15 @@ public class GameOverScreen extends Screen {
       drawDimmedTable(g);
       int boardX = 80;
       int boardY = 30;
-      g.drawImage(Art.panel, boardX, boardY, null);
+      g.drawImage(Art.getPanel(), boardX, boardY, null);
 
       //the title slides down when the screen opens
       int drop = 0;
       if (tick < 20) {
          drop = (20 - tick) / 2;
       }
-      PixelFont.drawCentered(g, "OUT OF COINS", 240, boardY + 32 - drop, Art.big, Palette.RED);
-      PixelFont.drawCentered(g, "The house wins this time.", 240, boardY + 46, Art.small, Palette.CREAM_DIM);
+      PixelFont.drawCentered(g, "OUT OF COINS", 240, boardY + 32 - drop, Art.getBigFont(), Palette.RED);
+      PixelFont.drawCentered(g, "The house wins this time.", 240, boardY + 46, Art.getSmallFont(), Palette.CREAM_DIM);
 
       //stats
       int left = boardX + 40;
@@ -47,7 +47,7 @@ public class GameOverScreen extends Screen {
       drawStat(g, "MOST COINS", "" + game.getBestChips(), left, right, boardY + 114);
 
       //the last 6 rounds as small colored tags
-      PixelFont.draw(g, "LAST ROUNDS", left, boardY + 134, Art.small, Palette.CREAM_DIM);
+      PixelFont.draw(g, "LAST ROUNDS", left, boardY + 134, Art.getSmallFont(), Palette.CREAM_DIM);
       ArrayList<RoundResult> history = game.getHistory();
       int start = history.size() - 6;
       if (start < 0) {
@@ -62,14 +62,8 @@ public class GameOverScreen extends Screen {
          } else if (r.isLoss()) {
             color = Palette.RED;
          }
-         String text = r.getResult();
-         int w = PixelFont.width(g, text, Art.small) + 6;
-         g.setColor(Palette.FELT_DEEP);
-         g.fillRect(x, boardY + 140, w, 12);
-         g.setColor(color);
-         g.drawRect(x, boardY + 140, w - 1, 11);
-         PixelFont.draw(g, text, x + 3, boardY + 149, Art.small, color);
-         x = x + w + 3;
+         int width = drawTag(g, r.getResult(), x, boardY + 140, color, Art.getSmallFont());
+         x = x + width + 3;
       }
 
       againButton.draw(g, mouseX, mouseY);
@@ -78,14 +72,11 @@ public class GameOverScreen extends Screen {
 
    //"WINS ........ 5"
    private void drawStat(Graphics2D g, String name, String value, int left, int right, int y) {
-      PixelFont.draw(g, name, left, y, Art.small, Palette.CREAM);
-      int valueWidth = PixelFont.width(g, value, Art.bold);
-      PixelFont.draw(g, value, right - valueWidth, y, Art.bold, Palette.GOLD);
-      g.setColor(Palette.BRASS_DARK);
-      int dotsStart = left + PixelFont.width(g, name, Art.small) + 4;
-      for (int dx = dotsStart; dx < right - valueWidth - 4; dx = dx + 3) {
-         g.fillRect(dx, y - 1, 1, 1);
-      }
+      PixelFont.draw(g, name, left, y, Art.getSmallFont(), Palette.CREAM);
+      int valueWidth = PixelFont.width(g, value, Art.getBoldFont());
+      PixelFont.draw(g, value, right - valueWidth, y, Art.getBoldFont(), Palette.GOLD);
+      int dotsStart = left + PixelFont.width(g, name, Art.getSmallFont()) + 4;
+      drawDottedLine(g, dotsStart, y - 1, right - valueWidth - 4 - dotsStart);
    }
 
    @Override

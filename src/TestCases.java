@@ -1,5 +1,34 @@
+import java.util.ArrayList;
+
 //Tests the game rules in the console, without opening the window
 public class TestCases {
+   //A deck that deals the cards we choose, in order. It extends Deck and overrides
+   //drawCard() and cardsLeft(), so the game uses it like a normal deck (polymorphism).
+   static class StackedDeck extends Deck {
+      private ArrayList<Card> order = new ArrayList<Card>();
+      private int pretendLeft;
+
+      StackedDeck(String[] ranks, int pretendLeft) {
+         for (int i = 0; i < ranks.length; i++) {
+            order.add(new Card(ranks[i], "Spades"));
+         }
+         this.pretendLeft = pretendLeft;
+      }
+
+      @Override
+      public Card drawCard() {
+         if (order.size() > 0) {
+            return order.remove(0);
+         }
+         return super.drawCard();
+      }
+
+      @Override
+      public int cardsLeft() {
+         return pretendLeft;
+      }
+   }
+
    static int passed = 0;
    static int failed = 0;
 
@@ -77,7 +106,9 @@ public class TestCases {
          game.step();   //each step deals one card
       }
       check("Player gets 2 cards on the deal", "2", "" + game.getHuman().getHand().size());
-      check("Each bot gets 2 cards on the deal", "2 2", game.getPlayers().get(0).getHand().size() + " " + game.getPlayers().get(2).getHand().size());
+      int leftBot = game.getPlayers().get(0).getHand().size();
+      int rightBot = game.getPlayers().get(2).getHand().size();
+      check("Each bot gets 2 cards on the deal", "2 2", leftBot + " " + rightBot);
       check("Dealer gets 2 cards on the deal", "2", "" + game.getDealer().getHand().size());
 
       //12. A new deck has 52 cards
@@ -119,8 +150,35 @@ public class TestCases {
       }
       check("One round is saved in the history", "1", "" + oneRound.getHistory().size());
 
+      //16. A dealer blackjack ends the round right away, and you lose your bet
+      //Deal order with no bots: you, dealer (face up), you, dealer (face down)
+      BlackjackGame dealerBlackjack = dealGame(new String[]{"10", "A", "8", "K"}, 52);
+      check("Dealer blackjack ends the round", "true", "" + (dealerBlackjack.getPhase() == BlackjackGame.ROUND_OVER));
+      check("You lose 50 to a dealer blackjack", "450", "" + dealerBlackjack.getHuman().getChips());
+
+      //17. The round counter goes up and the deck is shuffled when it runs low
+      BlackjackGame tenUp = dealGame(new String[]{"10", "10", "8", "7"}, 52);
+      check("First round is round 1", "1", "" + tenUp.getRoundNumber());
+      check("A full deck is not shuffled again", "false", "" + tenUp.wasShuffledThisRound());
+      BlackjackGame lowDeck = dealGame(new String[]{"10", "10", "8", "7"}, 10);
+      check("A low deck is shuffled", "true", "" + lowDeck.wasShuffledThisRound());
+
       System.out.println("================================");
       System.out.println("Passed: " + passed + "   Failed: " + failed);
+   }
+
+   //A game with no bots and a bet of 50, where the first 4 cards are dealt
+   static BlackjackGame dealGame(String[] firstCards, int pretendCardsLeft) {
+      BlackjackGame game = new BlackjackGame("Test", 0, new StackedDeck(firstCards, pretendCardsLeft));
+      try {
+         game.startRound(50);
+      } catch (InvalidBetException e) {
+         System.out.println("Unexpected error: " + e.getMessage());
+      }
+      for (int i = 0; i < 4; i++) {
+         game.step();
+      }
+      return game;
    }
 
    //Returns "OK" if the bet worked, or the name of the exception if it did not

@@ -1,3 +1,4 @@
+import java.awt.Color;
 import java.awt.Graphics2D;
 
 //A betting chip that works like a button. It looks like a chip instead of a wooden box.
@@ -26,7 +27,7 @@ public class ChipButton extends Button {
       g.fillOval(x + 2, y + 4, 24, 24);   //shadow
       g.drawImage(Art.bigChip(chipNumber), x, y - lift, null);
       if (!isEnabled()) {
-         g.setColor(new java.awt.Color(26, 16, 24, 150));   //darken chips you cannot afford
+         g.setColor(new Color(26, 16, 24, 150));   //darken chips you cannot afford
          g.fillOval(x, y, 26, 26);
       }
    }

@@ -1,3 +1,4 @@
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
@@ -8,13 +9,16 @@ public class TitleScreen extends Screen {
 
    //where the BLACKJACK sign is, and its size without the outline
    private static final int SIGN_X = 155;
-   private static final int SIGN_Y = 53;
+   private static final int SIGN_Y = 66;   //just under the chandelier
+   private static final int MENU_X = 240 - MenuButton.WIDTH / 2;
+   //bot names on seats 1 and 3 move outward so they never touch the buttons
+   private static final int LABEL_NUDGE = 14;
    private static final int SIGN_W = 168;
    private static final int SIGN_H = 36;
 
-   private MenuButton playButton = new MenuButton("PLAY", 162, 97);
-   private MenuButton howToButton = new MenuButton("HOW TO PLAY", 162, 122);
-   private MenuButton quitButton = new MenuButton("QUIT", 162, 147);
+   private MenuButton playButton = new MenuButton("PLAY", MENU_X, 118);
+   private MenuButton howToButton = new MenuButton("HOW TO PLAY", MENU_X, 140);
+   private MenuButton quitButton = new MenuButton("QUIT", MENU_X, 162);
    private Button fewerButton = new Button("<", 280, 247, 18, 18);
    private Button moreButton = new Button(">", 326, 247, 18, 18);
 
@@ -51,10 +55,10 @@ public class TitleScreen extends Screen {
 
    @Override
    public void draw(Graphics2D g) {
-      drawDimmedTable(g);
+      drawRoom(g);
 
       //the BLACKJACK sign with its light bulbs
-      g.drawImage(Art.sign, SIGN_X, SIGN_Y, null);
+      g.drawImage(Art.getSign(), SIGN_X, SIGN_Y, null);
       drawSignBulbs(g);
 
       playButton.draw(g, mouseX, mouseY);
@@ -62,10 +66,10 @@ public class TitleScreen extends Screen {
       quitButton.draw(g, mouseX, mouseY);
 
       //bot chooser in the bottom bar
-      PixelFont.draw(g, "BOTS AT THE TABLE", 136, 260, Art.small, Palette.CREAM_DIM);
+      PixelFont.draw(g, "BOTS AT THE TABLE", 136, 260, Art.getSmallFont(), Palette.CREAM_DIM);
       fewerButton.draw(g, mouseX, mouseY);
       moreButton.draw(g, mouseX, mouseY);
-      PixelFont.drawCentered(g, "" + botCount, 312, 264, Art.big, Palette.GOLD);
+      PixelFont.drawCentered(g, "" + botCount, 312, 264, Art.getBigFont(), Palette.GOLD);
 
       //light up the seats that will be used
       ArrayList<Player> players = preview.getPlayers();
@@ -75,10 +79,16 @@ public class TitleScreen extends Screen {
          int y = TableScreen.SEAT_Y[p.getSeat()];
          new ChipStack(50, x, y + 3).draw(g);
          if (p.isBot()) {
-            PixelFont.drawCentered(g, p.getName(), x, y - 16, Art.bold, Palette.CREAM);
-            PixelFont.drawCentered(g, ((Bot) p).getStyle(), x, y - 7, Art.small, Palette.GRAY);
+            int labelX = x;
+            if (p.getSeat() == 1) {
+               labelX = x - LABEL_NUDGE;
+            } else if (p.getSeat() == 3) {
+               labelX = x + LABEL_NUDGE;
+            }
+            PixelFont.drawCentered(g, p.getName(), labelX, y - 16, Art.getBoldFont(), Palette.CREAM);
+            PixelFont.drawCentered(g, ((Bot) p).getStyle(), labelX, y - 7, Art.getSmallFont(), Palette.GRAY);
          } else {
-            PixelFont.drawCentered(g, "YOU", x, y - 10, Art.bold, Palette.GOLD);
+            PixelFont.drawCentered(g, "YOU", x, y - 10, Art.getBoldFont(), Palette.GOLD);
          }
       }
    }
@@ -112,7 +122,7 @@ public class TitleScreen extends Screen {
          if ((i + step) % 4 == 0) {
             int x = bulbX.get(i);
             int y = bulbY.get(i);
-            g.setColor(new java.awt.Color(255, 220, 140, 60));
+            g.setColor(new Color(255, 220, 140, 60));
             g.fillRect(x - 1, y - 1, 4, 4);   //a small glow around the bulb
             g.setColor(Palette.FLAME_HOT);
             g.fillRect(x, y, 2, 2);

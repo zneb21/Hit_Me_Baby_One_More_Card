@@ -8,8 +8,10 @@ public class MenuButton extends Button {
    private static final String[] SPADE = {"..#..", ".###.", "#####", "..#..", ".###."};
    private int tick = 0;   //makes the spades move a little
 
+   public static final int WIDTH = 124;
+
    public MenuButton(String label, int x, int y) {
-      super(label, x, y, 156, 20);
+      super(label, x, y, WIDTH, 20);
    }
 
    @Override
@@ -36,7 +38,7 @@ public class MenuButton extends Button {
       g.setColor(Palette.WOOD_DARK);
       g.fillRect(x, y + height - 3, width, 3);              //dark bottom edge
 
-      PixelFont.drawCentered(g, getLabel(), x + width / 2, y + height / 2 + 3, Art.bold, text);
+      PixelFont.drawCentered(g, getLabel(), x + width / 2, y + height / 2 + 3, Art.getBoldFont(), text);
 
       if (hover) {
          int move = (tick / 10) % 2;   //the spades step in and out

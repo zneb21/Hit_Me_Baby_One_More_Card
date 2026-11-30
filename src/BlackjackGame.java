@@ -25,6 +25,7 @@ public class BlackjackGame {
    private int cardsDealt;     //how many cards have been dealt at the start of this round
    private int roundNumber;
    private int bestChips;
+   private boolean shuffledThisRound;   //true when a new deck was shuffled at the start of this round
 
    public BlackjackGame(String playerName, int botCount) {
       deck = new Deck();
@@ -55,6 +56,12 @@ public class BlackjackGame {
       phase = BETTING;
       roundNumber = 0;
       bestChips = STARTING_CHIPS;
+   }
+
+   //The same game, but with a deck you give it (the tests use this to choose the cards)
+   public BlackjackGame(String playerName, int botCount, Deck deck) {
+      this(playerName, botCount);
+      this.deck = deck;
    }
 
    // ---------------- getters ----------------
@@ -90,6 +97,10 @@ public class BlackjackGame {
       return deck.cardsLeft();
    }
 
+   public boolean wasShuffledThisRound() {
+      return shuffledThisRound;
+   }
+
    //The player whose turn it is, or null when no player is playing
    public Player getCurrentPlayer() {
       if (phase == PLAYER_TURNS && turn < players.size()) {
@@ -122,8 +133,10 @@ public class BlackjackGame {
          }
       }
 
+      shuffledThisRound = false;
       if (deck.cardsLeft() < RESHUFFLE_LIMIT) {
          deck.reset();
+         shuffledThisRound = true;
       }
       for (int i = 0; i < players.size(); i++) {
          players.get(i).clearHand();
@@ -167,8 +180,8 @@ public class BlackjackGame {
       }
    }
 
+   //All cards are out. The dealer peeks at the hidden card: with blackjack the round ends right away.
    private void afterDeal() {
-      //If the dealer has blackjack, the round ends right away
       if (dealer.getHand().isBlackjack()) {
          finishRound();
          return;

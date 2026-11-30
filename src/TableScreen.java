@@ -2,29 +2,36 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.event.KeyEvent;
 import java.util.ArrayList;
-import java.util.HashMap;
 
 //The blackjack table where the game is played.
 //It reads the game (BlackjackGame) and moves the card and chip pictures to match it.
 public class TableScreen extends Screen {
    //Middle of the betting circle of each seat, left to right (same spots as in table.png)
-   public static final int[] SEAT_X = {92, 164, 240, 316, 388};
-   public static final int[] SEAT_Y = {168, 196, 206, 196, 168};
-   private static final int SHOE_X = 357;      //new cards slide out of the card shoe
-   private static final int SHOE_Y = 32;
-   private static final int TRAY_X = 120;      //the dealer's chip rack
-   private static final int TRAY_Y = 28;
+   public static final int[] SEAT_X = {96, 168, 240, 312, 384};
+   public static final int[] SEAT_Y = {180, 202, 208, 202, 180};
+   private static final int SHOE_X = 323;      //new cards slide out of the card shoe
+   private static final int SHOE_Y = 112;
+   private static final int TRAY_X = 156;      //the dealer's chip rack
+   private static final int TRAY_Y = 132;
+   private static final int DEALER_Y = 117;    //top of the dealer's cards
    private static final int CARD_GAP = 14;     //how far apart the cards in a hand are
+   private static final int CARDS_ABOVE_SEAT = 48;   //a player's cards sit this far above their betting circle
    private static final int[] CHIP_VALUES = {10, 50, 100, 500, 1000};
 
    private BlackjackGame game;
 
-   //One picture for every card on the table. The key is the Card object from the game.
-   private HashMap<Card, CardSprite> cardSprites = new HashMap<Card, CardSprite>();
-   private ArrayList<CardSprite> leavingCards = new ArrayList<CardSprite>();
-   private HashMap<Player, ChipStack> betStacks = new HashMap<Player, ChipStack>();
+   //One picture for every card on the table. Each picture remembers which Card it shows.
+   private ArrayList<CardSprite> cardSprites = new ArrayList<CardSprite>();
+   private ArrayList<CardSprite> leavingCards = new ArrayList<CardSprite>();   //cards sliding off the table
+   //The bet chips on each betting circle. The index is the seat number (null = no chips there).
+   private ChipStack[] betStacks = new ChipStack[5];
    private ArrayList<ChipStack> movingChips = new ArrayList<ChipStack>();
    private ArrayList<Spark> sparks = new ArrayList<Spark>();
+
+   //how long to wait between steps, in frames (60 frames = 1 second)
+   private static final int DEAL_DELAY = 9;
+   private static final int BOT_DELAY = 26;
+   private static final int DEALER_DELAY = 32;
 
    private int currentBet = 50;   //the bet being built with the chip buttons
    private int lastBet = 50;
@@ -33,12 +40,13 @@ public class TableScreen extends Screen {
    private int lastPhase;
    private int stampTimer = 0;    //frames since the round ended (for the result stamps)
    private int tick = 0;
-   private String message = "";  //a short warning, for example from InvalidBetException
+   private String message = "";  //a short note, for example a warning from InvalidBetException
+   private Color messageColor = Palette.RED;
    private int messageTimer = 0;
 
    private ChipButton[] chipButtons = new ChipButton[5];
-   private Button clearButton = new Button("CLEAR", 310, 247, 50, 18);
-   private Button dealButton = new Button("DEAL", 366, 247, 50, 18);
+   private Button clearButton = new Button("CLEAR", 290, 247, 48, 18);
+   private Button dealButton = new Button("DEAL", 342, 247, 42, 18);
    private Button hitButton = new Button("HIT", 160, 247, 46, 18);
    private Button standButton = new Button("STAND", 212, 247, 56, 18);
    private Button doubleButton = new Button("DOUBLE", 274, 247, 62, 18);
@@ -51,7 +59,7 @@ public class TableScreen extends Screen {
       this.shownCoins = game.getHuman().getChips();
       this.lastPhase = game.getPhase();
       for (int i = 0; i < chipButtons.length; i++) {
-         chipButtons[i] = new ChipButton(CHIP_VALUES[i], i, 148 + i * 30, 242);
+         chipButtons[i] = new ChipButton(CHIP_VALUES[i], i, 146 + i * 28, 242);
       }
    }
 
@@ -62,14 +70,17 @@ public class TableScreen extends Screen {
       try {
          game.startRound(currentBet);
       } catch (InvalidBetException e) {
-         showMessage(e.getMessage());
+         showMessage(e.getMessage(), Palette.RED);
          return;
       }
       lastBet = currentBet;
       stepTimer = 6;
+      if (game.wasShuffledThisRound()) {
+         showMessage("A NEW DECK IS SHUFFLED", Palette.GOLD);
+      }
 
       //every player's bet slides onto their betting circle
-      betStacks.clear();
+      clearBetStacks();
       movingChips.clear();
       ArrayList<Player> players = game.getPlayers();
       for (int i = 0; i < players.size(); i++) {
@@ -83,16 +94,16 @@ public class TableScreen extends Screen {
             stack = new ChipStack(p.getBet(), 220, 262);    //from your chips at the bottom
          }
          stack.moveTo(x, y + 3);
-         betStacks.put(p, stack);
+         betStacks[p.getSeat()] = stack;
       }
    }
 
    private void doubleDown() {
       try {
          game.doubleDown();
-         betStacks.get(game.getHuman()).setAmount(game.getHuman().getBet());
+         betStacks[game.getHuman().getSeat()].setAmount(game.getHuman().getBet());
       } catch (InvalidBetException e) {
-         showMessage(e.getMessage());
+         showMessage(e.getMessage(), Palette.RED);
       }
    }
 
@@ -102,12 +113,18 @@ public class TableScreen extends Screen {
          return;
       }
       game.nextRound();
-      betStacks.clear();
+      clearBetStacks();
       movingChips.clear();
       currentBet = lastBet;
       int coins = game.getHuman().getChips();
       if (currentBet > coins) {
          currentBet = coins - coins % 10;   //the biggest bet you can still afford
+      }
+   }
+
+   private void clearBetStacks() {
+      for (int i = 0; i < betStacks.length; i++) {
+         betStacks[i] = null;
       }
    }
 
@@ -117,8 +134,9 @@ public class TableScreen extends Screen {
       }
    }
 
-   private void showMessage(String text) {
+   private void showMessage(String text, Color color) {
       message = text;
+      messageColor = color;
       messageTimer = 150;
    }
 
@@ -142,11 +160,11 @@ public class TableScreen extends Screen {
          if (stepTimer <= 0) {
             game.step();
             if (phase == BlackjackGame.DEALING) {
-               stepTimer = 9;
+               stepTimer = DEAL_DELAY;
             } else if (phase == BlackjackGame.DEALER_TURN) {
-               stepTimer = 32;
+               stepTimer = DEALER_DELAY;
             } else {
-               stepTimer = 26;
+               stepTimer = BOT_DELAY;
             }
          }
       }
@@ -180,41 +198,54 @@ public class TableScreen extends Screen {
       }
    }
 
-   //Makes sure there is a picture for every card in the game, and moves it to its spot
+   //Makes sure there is a picture for every card in the game, and moves it to its spot.
+   //Pictures whose card is not in the game any more slide off the table.
    private void syncCards() {
-      HashMap<Card, CardSprite> stillUsed = new HashMap<Card, CardSprite>();
+      ArrayList<CardSprite> stillUsed = new ArrayList<CardSprite>();
 
       ArrayList<Card> dealerCards = game.getDealer().getHand().getCards();
       for (int i = 0; i < dealerCards.size(); i++) {
-         placeCard(dealerCards.get(i), handX(240, dealerCards.size(), i), 26, stillUsed);
+         placeCard(dealerCards.get(i), handX(240, dealerCards.size(), i), DEALER_Y, stillUsed);
       }
       ArrayList<Player> players = game.getPlayers();
       for (int p = 0; p < players.size(); p++) {
          Player player = players.get(p);
          ArrayList<Card> cards = player.getHand().getCards();
          for (int i = 0; i < cards.size(); i++) {
-            placeCard(cards.get(i), handX(SEAT_X[player.getSeat()], cards.size(), i), SEAT_Y[player.getSeat()] - 52, stillUsed);
+            int x = handX(SEAT_X[player.getSeat()], cards.size(), i);
+            int y = SEAT_Y[player.getSeat()] - CARDS_ABOVE_SEAT;
+            placeCard(cards.get(i), x, y, stillUsed);
          }
       }
 
       //cards from the last round slide off the table
-      for (Card card : cardSprites.keySet()) {
-         if (!stillUsed.containsKey(card)) {
-            CardSprite old = cardSprites.get(card);
-            old.moveTo(-40, 60);
+      for (int i = 0; i < cardSprites.size(); i++) {
+         CardSprite old = cardSprites.get(i);
+         if (!stillUsed.contains(old)) {
+            old.moveTo(-40, DEALER_Y);
             leavingCards.add(old);
          }
       }
       cardSprites = stillUsed;
    }
 
-   private void placeCard(Card card, int x, int y, HashMap<Card, CardSprite> stillUsed) {
-      CardSprite sprite = cardSprites.get(card);
+   private void placeCard(Card card, int x, int y, ArrayList<CardSprite> stillUsed) {
+      CardSprite sprite = findSprite(card);
       if (sprite == null) {
          sprite = new CardSprite(card, SHOE_X, SHOE_Y);   //a new card starts at the shoe
       }
       sprite.moveTo(x, y);
-      stillUsed.put(card, sprite);
+      stillUsed.add(sprite);
+   }
+
+   //The picture that shows this card, or null if it has no picture yet
+   private CardSprite findSprite(Card card) {
+      for (int i = 0; i < cardSprites.size(); i++) {
+         if (cardSprites.get(i).getCard() == card) {
+            return cardSprites.get(i);
+         }
+      }
+      return null;
    }
 
    //Left side of card number 'index' in a hand that is centered on centerX
@@ -224,8 +255,8 @@ public class TableScreen extends Screen {
    }
 
    private void updateMovingThings() {
-      for (CardSprite sprite : cardSprites.values()) {
-         sprite.update();
+      for (int i = 0; i < cardSprites.size(); i++) {
+         cardSprites.get(i).update();
       }
       for (int i = leavingCards.size() - 1; i >= 0; i--) {
          leavingCards.get(i).update();
@@ -233,8 +264,10 @@ public class TableScreen extends Screen {
             leavingCards.remove(i);
          }
       }
-      for (ChipStack stack : betStacks.values()) {
-         stack.update();
+      for (int i = 0; i < betStacks.length; i++) {
+         if (betStacks[i] != null) {
+            betStacks[i].update();
+         }
       }
       for (int i = movingChips.size() - 1; i >= 0; i--) {
          movingChips.get(i).update();
@@ -259,11 +292,11 @@ public class TableScreen extends Screen {
          String result = p.getResult();
          int x = SEAT_X[p.getSeat()];
          int y = SEAT_Y[p.getSeat()];
-         ChipStack stack = betStacks.get(p);
+         ChipStack stack = betStacks[p.getSeat()];
 
          if (result.equals("LOSE") || result.equals("BUST")) {
             stack.moveAway(TRAY_X, TRAY_Y);   //the dealer takes the bet
-            betStacks.remove(p);
+            betStacks[p.getSeat()] = null;
             movingChips.add(stack);
          } else if (result.equals("WIN") || result.equals("BLACKJACK")) {
             int winnings = p.getBet();
@@ -316,7 +349,7 @@ public class TableScreen extends Screen {
    // =====================================================================
    @Override
    public void draw(Graphics2D g) {
-      g.drawImage(Art.table, 0, 0, null);
+      g.drawImage(Art.getTable(), 0, 0, null);
       panel.getAmbience().draw(g);
 
       for (int i = 0; i < leavingCards.size(); i++) {
@@ -332,7 +365,7 @@ public class TableScreen extends Screen {
       }
       if (game.getPhase() == BlackjackGame.ROUND_OVER) {
          for (int i = 0; i < players.size(); i++) {
-            drawStamp(g, players.get(i), i);
+            drawResult(g, players.get(i), i);
          }
       }
       for (int i = 0; i < sparks.size(); i++) {
@@ -347,17 +380,20 @@ public class TableScreen extends Screen {
    private void drawDealer(Graphics2D g) {
       Dealer dealer = game.getDealer();
       drawCards(g, dealer.getHand());
-      if (dealer.getHand().size() > 0) {
-         String text = "DEALER  " + dealer.getScoreText();   //Dealer hides the face-down card here
+      int cardCount = dealer.getHand().size();
+      if (cardCount > 0) {
+         String text = dealer.getScoreText();   //Dealer hides the face-down card here
          Color color = Palette.CREAM;
          if (dealer.getHand().isBust()) {
-            text = "DEALER BUST";
+            text = "BUST";
             color = Palette.RED;
          } else if (dealer.getHand().isBlackjack() && !dealer.getHand().hasHiddenCard()) {
-            text = "DEALER BLACKJACK";
+            text = "BLACKJACK";
             color = Palette.GOLD;
          }
-         PixelFont.drawCentered(g, text, 240, 70, Art.bold, color);
+         //the score sits in a badge just right of the dealer's cards
+         int rightEdge = handX(240, cardCount, cardCount - 1) + Art.CARD_WIDTH;
+         drawTag(g, text, rightEdge + 4, DEALER_Y + 9, color, Art.getBoldFont());
       }
    }
 
@@ -366,7 +402,7 @@ public class TableScreen extends Screen {
       int y = SEAT_Y[p.getSeat()];
 
       //bet: the chips on the circle, or the bet you are building right now
-      ChipStack stack = betStacks.get(p);
+      ChipStack stack = betStacks[p.getSeat()];
       if (stack != null) {
          stack.draw(g);
       } else if (p == game.getHuman() && game.getPhase() == BlackjackGame.BETTING && currentBet > 0) {
@@ -379,11 +415,11 @@ public class TableScreen extends Screen {
          nameColor = Palette.GOLD;
       }
       //before the deal the name sits just above the betting circle; with cards it moves above them
-      int nameY = y - 56;
+      int nameY = y - CARDS_ABOVE_SEAT - 3;
       if (p.getHand().size() == 0) {
          nameY = y - 12;
       }
-      PixelFont.drawCentered(g, p.getName(), x, nameY, Art.bold, nameColor);
+      PixelFont.drawCentered(g, p.getName(), x, nameY, Art.getBoldFont(), nameColor);
       if (game.getCurrentPlayer() == p) {
          int bob = (int) Math.round(Math.sin(tick * 0.15) * 1.5);
          drawArrow(g, x, nameY - 14 + bob);
@@ -400,28 +436,19 @@ public class TableScreen extends Screen {
          } else if (p.getHand().getTotal() == 21) {
             color = Palette.GOLD;
          }
-         int badgeX = x + PixelFont.width(g, p.getName(), Art.bold) / 2 + 4;
-         drawBadge(g, total, badgeX, nameY - 9, color);
+         int badgeX = x + PixelFont.width(g, p.getName(), Art.getBoldFont()) / 2 + 4;
+         drawTag(g, total, badgeX, nameY - 9, color, Art.getBoldFont());
       }
    }
 
    private void drawCards(Graphics2D g, Hand hand) {
       ArrayList<Card> cards = hand.getCards();
       for (int i = 0; i < cards.size(); i++) {
-         CardSprite sprite = cardSprites.get(cards.get(i));
+         CardSprite sprite = findSprite(cards.get(i));
          if (sprite != null) {
             sprite.draw(g);
          }
       }
-   }
-
-   private void drawBadge(Graphics2D g, String text, int x, int y, Color color) {
-      int w = PixelFont.width(g, text, Art.bold) + 5;
-      g.setColor(Palette.FELT_DEEP);
-      g.fillRect(x, y, w, 11);
-      g.setColor(Palette.BRASS_DARK);
-      g.drawRect(x, y, w - 1, 10);
-      PixelFont.draw(g, text, x + 3, y + 9, Art.bold, color);
    }
 
    private void drawArrow(Graphics2D g, int x, int y) {
@@ -434,7 +461,7 @@ public class TableScreen extends Screen {
    }
 
    //The result of a player's hand, dropping onto the table one seat after another
-   private void drawStamp(Graphics2D g, Player p, int order) {
+   private void drawResult(Graphics2D g, Player p, int order) {
       int age = stampTimer - order * 8;
       if (age < 0 || p.getResult().equals("")) {
          return;
@@ -454,32 +481,32 @@ public class TableScreen extends Screen {
       }
       int x = SEAT_X[p.getSeat()];
       int y = SEAT_Y[p.getSeat()] - 10 - drop;
-      int w = PixelFont.width(g, text, Art.bold) + 10;
-      g.setColor(Palette.INK);
-      g.fillRect(x - w / 2 - 1, y - 8, w + 2, 15);
-      g.setColor(color);
-      g.drawRect(x - w / 2, y - 7, w - 1, 12);
-      PixelFont.drawCentered(g, text, x, y + 3, Art.bold, color);
+      int width = PixelFont.width(g, text, Art.getBoldFont()) + 12;
+      drawStamp(g, text, color, x - width / 2, y - 7, width);
    }
 
    private void drawMessage(Graphics2D g) {
-      int w = PixelFont.width(g, message, Art.small) + 12;
+      int w = PixelFont.width(g, message, Art.getSmallFont()) + 12;
       g.setColor(Palette.INK);
-      g.fillRect(240 - w / 2, 116, w, 15);
-      g.setColor(Palette.RED);
-      g.drawRect(240 - w / 2, 116, w - 1, 14);
-      PixelFont.drawCentered(g, message, 240, 127, Art.small, Palette.CREAM);
+      g.fillRect(240 - w / 2, 220, w, 15);
+      g.setColor(messageColor);
+      g.drawRect(240 - w / 2, 220, w - 1, 14);
+      PixelFont.drawCentered(g, message, 240, 231, Art.getSmallFont(), Palette.CREAM);
    }
 
    private void drawBottomBar(Graphics2D g) {
       //coins and bet on the left
       g.drawImage(Art.smallChip(4), 8, 245, null);
-      PixelFont.draw(g, "" + shownCoins, 22, 254, Art.bold, Palette.GOLD);
+      PixelFont.draw(g, "" + shownCoins, 22, 254, Art.getBoldFont(), Palette.GOLD);
       int bet = currentBet;
       if (game.getPhase() != BlackjackGame.BETTING) {
          bet = game.getHuman().getBet();
       }
-      PixelFont.draw(g, "BET " + bet, 8, 265, Art.small, Palette.CREAM_DIM);
+      PixelFont.draw(g, "BET " + bet, 8, 265, Art.getSmallFont(), Palette.CREAM_DIM);
+
+      //which round it is and how many cards are left in the deck
+      PixelFont.draw(g, "ROUND " + Math.max(1, game.getRoundNumber()), 76, 254, Art.getSmallFont(), Palette.CREAM_DIM);
+      PixelFont.draw(g, "DECK " + game.getCardsLeft(), 76, 265, Art.getSmallFont(), Palette.GRAY);
 
       int phase = game.getPhase();
       if (phase == BlackjackGame.BETTING) {
@@ -495,7 +522,7 @@ public class TableScreen extends Screen {
       } else if (phase == BlackjackGame.ROUND_OVER) {
          nextButton.draw(g, mouseX, mouseY);
       } else {
-         PixelFont.drawCentered(g, statusText(), 240, 259, Art.small, Palette.CREAM_DIM);
+         PixelFont.drawCentered(g, statusText(), 240, 259, Art.getSmallFont(), Palette.CREAM_DIM);
       }
       menuButton.draw(g, mouseX, mouseY);
    }

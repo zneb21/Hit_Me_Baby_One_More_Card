@@ -4,7 +4,8 @@ import java.awt.Graphics2D;
 public class ChipStack {
    private static final int[] VALUES = {1000, 500, 100, 50, 10};
    private static final int[] PICTURES = {4, 3, 2, 1, 0};   //chip picture for each value
-   private static final int MAX_CHIPS = 10;
+   private static final int MAX_CHIPS = 10;      //a pile never gets taller than this
+   private static final float SLIDE = 0.15f;     //each frame the pile moves this part of the way to its target
 
    private int amount;
    private float x;
@@ -42,8 +43,8 @@ public class ChipStack {
    }
 
    public void update() {
-      x = x + (targetX - x) * 0.15f;
-      y = y + (targetY - y) * 0.15f;
+      x = x + (targetX - x) * SLIDE;
+      y = y + (targetY - y) * SLIDE;
    }
 
    //Breaks the amount into chips (biggest at the bottom) and draws them in a pile.
