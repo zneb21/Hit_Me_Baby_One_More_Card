@@ -17,12 +17,6 @@ public class ArtMaker {
 
    // ---------------- palette (every color used in the art) ----------------
    static final Color INK = new Color(0x1a1018);          // outlines
-   static final Color CARPET_DARK = new Color(0x2a0e16);
-   static final Color CARPET = new Color(0x3c1420);
-   static final Color CARPET_LINE = new Color(0x4e1c28);
-   static final Color CARPET_DOT = new Color(0x7a5a2a);
-   static final Color CARPET_TEAL = new Color(0x1d4a4c);
-   static final Color DRINK = new Color(0xd08a2a);
    static final Color FERN = new Color(0x2f7a3a);
    static final Color FERN_DARK = new Color(0x1f5a2c);
    static final Color FERN_LIGHT = new Color(0x5a9a4a);
@@ -64,10 +58,9 @@ public class ArtMaker {
       font8 = Font.createFont(Font.TRUETYPE_FONT, new File(DIR + "/fonts/PlayerSansMono8x8-Classic.ttf")).deriveFont(8f);
       fontBold = Font.createFont(Font.TRUETYPE_FONT, new File(DIR + "/fonts/PlayerSansMono8x13-Bold.ttf"));
       save(makeTable(true), "table.png");
-      save(makeTable(false), "table_plain.png");   //for the menu screens: no printed rules
+      save(makeTable(false), "table_plain.png");   // for the menu screens: no chip tray or card shoe
       save(makeCards(), "cards.png");
       save(makeChips(), "chips.png");
-      save(makeLogo(), "logo.png");
       save(makeSign(), "sign.png");
       save(makePanel(320, 186), "panel.png");
       System.out.println("Art saved in " + DIR);
@@ -123,9 +116,10 @@ public class ArtMaker {
    }
 
    // =====================================================================
-   //  TABLE: carpet, half-moon table, rail, felt, print, bet circles, HUD bar
+   //  TABLE: hotel scene, half-moon table, rail, felt, bet circles, HUD bar
    // =====================================================================
-   static final int CX = 240, TOP = 10, MID = 112, RX = 222, RY = 116, RAIL = 11;
+   static final int CX = 240, TOP = 106, MID = 128, RX = 206, RY = 100, RAIL = 11;
+   static final int APRON = 7;   // the front edge of the table you see below the rail, in pixels
 
    // is (x, y) inside the table shape shrunk by 'inset' pixels?
    static boolean inTable(int x, int y, int inset) {
@@ -149,24 +143,35 @@ public class ArtMaker {
       return ex * ex + ey * ey <= 1;
    }
 
-   static BufferedImage makeTable(boolean withPrint) {
+   static BufferedImage makeTable(boolean withTrayAndShoe) {
       BufferedImage img = image(480, 270);
       Random rnd = new Random(21);
 
-      // casino carpet: a diamond lattice with a small medallion in every diamond
-      for (int y = 0; y < 270; y++) {
-         for (int x = 0; x < 480; x++) {
-            px(img, x, y, carpetColor(x, y));
+      // the 1920s hotel casino around the table
+      drawDecoHotel(img);
+
+      // the table stands on the floor, so it throws a shadow down and a little to the right
+      for (int y = 0; y < 270; y++) for (int x = 0; x < 480; x++) {
+         if (inTable(x, y, 0) || inTable(x, y - APRON, 0)) continue;
+         if (inTable(x - 3, y - APRON - 3, 0)) {
+            px(img, x, y, mix(new Color(img.getRGB(x, y)), Color.BLACK, 0.55f));   // dark core of the shadow
+         } else if (inTable(x - 4, y - APRON - 7, 0)) {
+            px(img, x, y, mix(new Color(img.getRGB(x, y)), Color.BLACK, 0.3f));    // softer outer edge
          }
       }
 
-      // a cocktail side table (bottom left) and a potted fern (bottom right)
-      sideTable(img, SIDE_TABLE_X, SIDE_TABLE_Y);
-      fern(img, 436, 214, rnd);
-
-      // table shadow on the carpet (2 px down)
+      // the front edge of the table (its apron) seen below the rail: dark wood with a brass trim
       for (int y = 0; y < 270; y++) for (int x = 0; x < 480; x++) {
-         if (!inTable(x, y, 0) && inTable(x, y - 3, 0)) px(img, x, y, CARPET_DARK);
+         if (inTable(x, y, 0)) continue;
+         int depth = 0;                                          // how far below the rail this pixel is
+         while (depth < APRON && !inTable(x, y - depth - 1, 0)) depth++;
+         if (depth >= APRON) continue;
+         Color c = WOOD_DARK;
+         if (depth == 0) c = WOOD;                               // the top of the apron catches some light
+         if (depth == 2) c = BRASS_DARK;                         // a thin brass trim
+         if (depth == APRON - 1) c = INK;                        // the bottom edge
+         if ((x % 28 == 0) && depth > 2 && depth < APRON - 1) c = mix(WOOD_DARK, Color.BLACK, 0.4f);   // panel joints
+         px(img, x, y, c);
       }
 
       // wooden rail
@@ -216,27 +221,15 @@ public class ArtMaker {
          stud(img, CX + RX - RAIL / 2 - 1, y);
       }
 
-      // printed arc and table rules
-      for (int a = 20; a <= 160 && withPrint; a++) {
-         double rad = Math.toRadians(a);
-         int x = (int) Math.round(CX + 150 * Math.cos(rad));
-         int y = (int) Math.round(30 + 82 * Math.sin(rad));
-         if (a % 3 != 0) px(img, x, y, FELT_PRINT);
-      }
-      if (withPrint) {
-         String line1 = "BLACKJACK PAYS 3 TO 2";
-         text(img, line1, CX - textWidth(line1, font8) / 2, 92, font8, FELT_PRINT);
-         String line2 = "DEALER STANDS ON 17";
-         text(img, line2, CX - textWidth(line2, font8) / 2, 104, font8, FELT_PRINT_DIM);
-      }
-
       // betting circles for the 5 seats
       int[][] seats = seatSpots();
       for (int i = 0; i < seats.length; i++) ring(img, seats[i][0], seats[i][1], 11, 6);
 
       // dealer chip tray (left) and card shoe (right)
-      chipTray(img, 96, 15);
-      shoe(img, 352, 24);
+      if (withTrayAndShoe) {
+         chipTray(img, 134, 118);
+         shoe(img, 318, 118);
+      }
 
       // HUD bar at the bottom
       rect(img, 0, 240, 480, 30, PANEL);
@@ -248,33 +241,370 @@ public class ArtMaker {
 
    // center of each bet circle, left to right (also used by the game)
    static int[][] seatSpots() {
-      return new int[][]{{92, 168}, {164, 196}, {240, 206}, {316, 196}, {388, 168}};
+      return new int[][]{{96, 180}, {168, 202}, {240, 208}, {312, 202}, {384, 180}};
    }
 
-   // the side table candle sits here; the game draws the flickering flame on top
-   static final int SIDE_TABLE_X = 46, SIDE_TABLE_Y = 212;
+   // =====================================================================
+   //  HOTEL CASINO SCENES. The wall fills y 0 to 103, the floor runs from y 104
+   //  down to the bottom bar. The game animates the lights on top.
+   // =====================================================================
+   static final int WALL_END = 104;
+   static final Color[] NIGHT = {new Color(0x0b1026), new Color(0x10183a), new Color(0x162250)};
+   static final Color TOWER = new Color(0x0b1022);
+   static final Color LIT = new Color(0xf0c060);
 
-   static Color carpetColor(int x, int y) {
-      // darker toward the edges of the room so the table stays the focus
-      double ex = (x - 240) / 300.0, ey = (y - 125) / 190.0;
-      boolean dim = ex * ex + ey * ey > 1.0;
-      int tx = x % 32, ty = y % 32;
-      // distance to the nearest diamond center (16,0) or (0,16) of the tile
-      int mx1 = Math.abs(tx - 16), my1 = Math.min(ty, 32 - ty);
-      int mx2 = Math.min(tx, 32 - tx), my2 = Math.abs(ty - 16);
-      int m = Math.min(mx1 + my1, mx2 + my2);
-      // distance to the nearest lattice crossing (0,0) or (16,16)
-      int cx1 = Math.min(tx, 32 - tx) + Math.min(ty, 32 - ty);
-      int cx2 = Math.abs(tx - 16) + Math.abs(ty - 16);
-      int cross = Math.min(cx1, cx2);
-      boolean line = (tx + ty) % 32 == 0 || (tx - ty + 32) % 32 == 0;
+   // darker in two clear steps toward the bottom corners, so the table stays the focus
+   static Color corners(Color c, int x, int y) {
+      double ex = (x - 240) / 260.0, ey = (y - 150) / 120.0;
+      double d = ex * ex + ey * ey;
+      if (d > 1.35) return mix(c, Color.BLACK, 0.35f);
+      if (d > 1.0) return mix(c, Color.BLACK, 0.18f);
+      return c;
+   }
 
-      if (cross <= 1) return dim ? CARPET_LINE : CARPET_DOT;
-      if (line) return dim ? CARPET : CARPET_LINE;
-      if (m == 0) return dim ? CARPET_LINE : BRASS_DARK;
-      if (m == 2) return dim ? CARPET_DARK : CARPET_TEAL;
-      if (m == 4 && (tx % 16 == 0 || ty % 16 == 0)) return dim ? CARPET_LINE : CARPET_DOT;
-      return dim ? CARPET_DARK : CARPET;
+   // ---------------------------------------------------------------------
+   //  1920s GRAND HOTEL (Art Deco): black lacquer and gold
+   // ---------------------------------------------------------------------
+   static final Color LACQUER = new Color(0x16121c);
+   static final Color LACQUER_LINE = new Color(0x1d1826);
+   static final Color[] MARBLE = {new Color(0x1b1a23), new Color(0x22202b)};
+   static final Color MARBLE_VEIN = new Color(0x2e2b38);
+   static final Color GROUT = new Color(0x3a2e1c);
+   static final Color DOOR = new Color(0x4a3618);
+
+   static void drawDecoHotel(BufferedImage img) {
+      // wall: black lacquer with fine vertical lines
+      for (int y = 0; y < WALL_END; y++) {
+         for (int x = 0; x < 480; x++) px(img, x, y, (x % 12 == 0) ? LACQUER_LINE : LACQUER);
+      }
+      // a zigzag frieze along the ceiling
+      rect(img, 0, 0, 480, 10, INK);
+      for (int x = 0; x < 480; x++) {
+         int zy = 2 + Math.abs((x % 10) - 5);
+         px(img, x, zy, BRASS);
+         px(img, x, zy + 1, BRASS_DARK);
+      }
+      rect(img, 0, 9, 480, 1, BRASS_DARK);
+      rect(img, 0, 10, 480, 1, INK);
+
+      decoWindow(img, 52, 22, 56, 74);
+      decoWindow(img, 372, 22, 56, 74);
+      sunburst(img, 240, WALL_END, 68);
+      elevator(img, 124, 42);
+      elevator(img, 324, 42);
+      int[] pilasters = {12, 116, 358, 462};
+      for (int i = 0; i < pilasters.length; i++) pilaster(img, pilasters[i]);
+
+      // black marble skirting with a gold line
+      rect(img, 0, 96, 480, 1, BRASS);
+      rect(img, 0, 97, 480, 7, new Color(0x0e0c12));
+      rect(img, 0, WALL_END - 1, 480, 1, INK);
+
+      // the floor: big polished black marble tiles, thin gold joints, a few long veins
+      for (int y = WALL_END; y < 240; y++) {
+         for (int x = 0; x < 480; x++) {
+            int tx = (x + (((y - WALL_END) / 20) % 2) * 20) / 40, ty = (y - WALL_END) / 20;
+            Color c = MARBLE[(tx + ty) % 2];
+            if ((y - WALL_END) % 20 == 0 || (x + (((y - WALL_END) / 20) % 2) * 20) % 40 == 0) c = GROUT;
+            px(img, x, y, corners(c, x, y));
+         }
+      }
+      Random v = new Random(3);
+      for (int i = 0; i < 10; i++) {
+         int x = v.nextInt(480), y = WALL_END + 4 + v.nextInt(130), len = 10 + v.nextInt(16);
+         for (int k = 0; k < len; k++) {
+            int vx = x + k, vy = y + (k / 3) + (k % 7 == 0 ? 1 : 0);
+            if (vy < 240 && vx < 480 && (new Color(img.getRGB(vx, vy))).equals(GROUT) == false) px(img, vx, vy, corners(MARBLE_VEIN, vx, vy));
+         }
+      }
+
+      // the candles light up the wall around the chandelier: two soft steps of warm light
+      for (int y = 11; y < 96; y++) {
+         for (int x = 170; x < 310; x++) {
+            double d = Math.hypot((x - 240) / 1.4, y - 42);
+            if (d < 26) px(img, x, y, mix(new Color(img.getRGB(x, y)), BRASS_LIGHT, 0.12f));
+            else if (d < 40) px(img, x, y, mix(new Color(img.getRGB(x, y)), BRASS_LIGHT, 0.06f));
+         }
+      }
+      chandelier(img, 240);
+      pottedPlant(img, 26, 110);
+      pottedPlant(img, 454, 110);
+   }
+
+   // a tall arched window with a night city of stepped towers behind it
+   static void decoWindow(BufferedImage img, int x, int y, int w, int h) {
+      int r = w / 2, cx = x + r, archY = y + r;
+      for (int j = y - 3; j < y + h + 3; j++) {
+         for (int i = x - 3; i < x + w + 3; i++) {
+            double d = (j < archY) ? Math.hypot(i + 0.5 - cx, j + 0.5 - archY) : Math.abs(i + 0.5 - cx);
+            if (d > r + 3) continue;
+            Color c;
+            if (d > r + 2) c = INK;
+            else if (d > r) c = (i < cx) ? BRASS : BRASS_DARK;                 // gold frame, lit from the left
+            else {
+               int band = Math.min(2, (j - y) * 3 / h);
+               c = NIGHT[band];
+            }
+            if (j >= y + h) c = (d <= r + 2) ? BRASS_DARK : INK;              // sill
+            px(img, i, j, c);
+         }
+      }
+      // stepped towers with lit windows
+      Random t = new Random(x);
+      int bx = x;
+      while (bx < x + w) {
+         int bw = 6 + t.nextInt(6), bh = 16 + t.nextInt(26);
+         int top = y + h - bh;
+         rect(img, bx, top, Math.min(bw, x + w - bx), bh, TOWER);
+         rect(img, bx + 2, top - 3, Math.max(1, Math.min(bw - 4, x + w - bx - 2)), 3, TOWER);    // a stepped top
+         if (t.nextInt(3) == 0) rect(img, bx + bw / 2, top - 9, 1, 6, TOWER);                   // a spire
+         for (int wy = top + 2; wy < y + h - 1; wy += 3) {
+            for (int wx = bx + 1; wx < Math.min(bx + bw - 1, x + w); wx += 2) {
+               if (t.nextInt(3) == 0) px(img, wx, wy, LIT);
+            }
+         }
+         bx += bw + 1;
+      }
+      // window bars: one down the middle, one across, and thin rays in the arch
+      rect(img, cx, y, 1, h, BRASS_DARK);
+      rect(img, x, y + h * 2 / 3, w, 1, BRASS_DARK);
+      for (int a = 200; a <= 340; a += 35) {
+         double rad = Math.toRadians(a);
+         for (int k = 3; k < r; k++) px(img, cx + (int) Math.round(Math.cos(rad) * k), archY + (int) Math.round(Math.sin(rad) * k), BRASS_DARK);
+      }
+   }
+
+   // the big gold sunburst behind the dealer: thin rays and rings on black
+   static void sunburst(BufferedImage img, int cx, int base, int r) {
+      for (int y = base - r - 2; y < base; y++) {
+         for (int x = cx - r - 2; x <= cx + r + 2; x++) {
+            double d = Math.hypot(x + 0.5 - cx, y + 0.5 - base);
+            if (d > r + 2) continue;
+            double a = Math.toDegrees(Math.atan2(base - y - 0.5, x + 0.5 - cx));   // 0 to 180
+            Color c = INK;
+            if (d > r) c = (x < cx) ? BRASS : BRASS_DARK;                     // outer ring
+            else if (d > r - 2) c = INK;
+            else if (Math.abs(d - 44) < 1) c = BRASS_DARK;                     // middle ring
+            else if (d < 16) c = (d > 14) ? BRASS : BRASS_DARK;               // the hub
+            else if (Math.abs(a % 12 - 6) > 5) c = (d < 44) ? BRASS : BRASS_DARK;   // the rays
+            else c = LACQUER;
+            px(img, x, y, c);
+         }
+      }
+   }
+
+   // a brass elevator door with an arched floor dial above it (the game moves the needle)
+   static void elevator(BufferedImage img, int x, int y) {
+      int w = 32, h = WALL_END - 8 - y;
+      rect(img, x - 1, y - 1, w + 2, h + 1, INK);
+      rect(img, x, y, w, h, BRASS_DARK);
+      rect(img, x, y, w, 1, BRASS);
+      rect(img, x, y, 1, h, BRASS);
+      rect(img, x + 3, y + 3, w - 6, h - 3, INK);
+      for (int side = 0; side < 2; side++) {
+         int dx = x + 4 + side * 12;
+         rect(img, dx, y + 4, 12, h - 4, DOOR);
+         rect(img, dx, y + 4, 1, h - 4, BRASS_DARK);
+         for (int k = 0; k < 4; k++) {                          // chevrons on each door
+            int cy = y + 10 + k * 9;
+            for (int i = 0; i < 6; i++) {
+               px(img, dx + 2 + i, cy + i / 2, BRASS);
+               px(img, dx + 9 - i, cy + i / 2, BRASS);
+            }
+         }
+      }
+      rect(img, x + 15, y + 4, 2, h - 4, INK);                  // the gap between the doors
+      // the dial: a half circle with tick marks
+      int cx = x + w / 2, cy = y - 3;
+      for (int j = cy - 11; j <= cy; j++) {
+         for (int i = cx - 11; i <= cx + 11; i++) {
+            double d = Math.hypot(i - cx, j - cy);
+            if (d > 10.5) continue;
+            px(img, i, j, d > 9.5 ? BRASS : (d > 8.5 ? INK : new Color(0x2a2016)));
+         }
+      }
+      for (int a = 190; a <= 350; a += 32) {
+         double rad = Math.toRadians(a);
+         px(img, cx + (int) Math.round(Math.cos(rad) * 7), cy + (int) Math.round(Math.sin(rad) * 7), BRASS_LIGHT);
+      }
+   }
+
+   // a flat gold column with a stepped top
+   static void pilaster(BufferedImage img, int x) {
+      rect(img, x - 6, 12, 13, 2, BRASS);
+      rect(img, x - 5, 14, 11, 2, BRASS_DARK);
+      rect(img, x - 4, 16, 9, 2, BRASS);
+      rect(img, x - 4, 18, 9, 78, BRASS_DARK);
+      rect(img, x - 4, 18, 1, 78, BRASS);
+      rect(img, x + 4, 18, 1, 78, INK);
+      rect(img, x, 20, 1, 74, BRASS);
+   }
+
+   // a feathery palm in a black lacquer urn with gold flutes, standing against the wall
+   static void pottedPlant(BufferedImage img, int cx, int base) {
+      int top = base - 22;                                       // the top of the urn
+      // fronds: {angle from straight up in degrees, length}, back fronds first
+      int[][] fronds = {{-24, 54}, {26, 56}, {-52, 42}, {54, 42}, {-6, 60}, {8, 58}};
+      // the palm is painted on its own see-through layer first, so we can give it a dark outline afterwards
+      BufferedImage leaves = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+      for (int f = 0; f < fronds.length; f++) {
+         double a = Math.toRadians(fronds[f][0]);
+         int len = fronds[f][1];
+         int side = (fronds[f][0] < 0) ? -1 : 1;
+         int lastX = cx, lastY = top;
+         for (int s = 0; s <= len; s++) {
+            double t = s / (double) len;
+            // the frond goes up along its angle, then arches over and hangs down
+            int x = cx + (int) Math.round(Math.sin(a) * len * t + side * t * t * 6);
+            int y = top - (int) Math.round(Math.cos(a) * len * t) + (int) Math.round(t * t * len * (0.12 + Math.abs(Math.sin(a)) * 0.45));
+            px(leaves, x, y, FERN_DARK);                         // the stem
+            // a pair of leaflets every few pixels, both hanging down a little, shorter near the tip
+            if (s > 6 && s % 3 == 0) {
+               double dx = x - lastX, dy = y - lastY;
+               double d = Math.max(1, Math.hypot(dx, dy));
+               dx = dx / d; dy = dy / d;
+               int leafLen = (int) Math.round(2 + 4 * (1 - t));
+               for (int pair = 0; pair < 2; pair++) {
+                  double nx = -dy, ny = dx;                      // straight out from the stem
+                  if (pair == 1) { nx = dy; ny = -dx; }
+                  boolean upperLeaf = ny < 0;
+                  nx = nx - dx * 0.5;                            // slant back toward the pot
+                  ny = ny - dy * 0.5 + 0.7;                      // and droop
+                  double n = Math.hypot(nx, ny);
+                  Color c = FERN_DARK;
+                  if (upperLeaf) c = (side < 0) ? FERN_LIGHT : FERN;   // the light comes from the top-left
+                  for (int k = 1; k <= leafLen; k++) {
+                     px(leaves, x + (int) Math.round(nx / n * k), y + (int) Math.round(ny / n * k), c);
+                  }
+               }
+            }
+            lastX = x; lastY = y;
+         }
+      }
+      pasteWithOutline(img, leaves);
+      // shadow on the floor
+      for (int i = -9; i < 11; i++) {
+         for (int j = 1; j < 3; j++) px(img, cx + i, base + j, mix(new Color(img.getRGB(cx + i, base + j)), Color.BLACK, 0.5f));
+      }
+      // the urn: a gold rim, a black body that gets narrower, gold flutes, and a stepped gold foot
+      rect(img, cx - 10, top, 21, 3, INK);
+      rect(img, cx - 9, top + 1, 19, 1, BRASS);
+      for (int j = 3; j < 17; j++) {
+         int half = 8 - (j - 3) / 4;
+         for (int i = -half; i <= half; i++) {
+            Color c = new Color(0x141018);
+            if ((i + 30) % 3 == 0) c = BRASS_DARK;               // the flutes
+            if (i == -half + 1) c = BRASS;                       // light on the left edge
+            if (i == -half || i == half) c = INK;
+            px(img, cx + i, top + j, c);
+         }
+      }
+      rect(img, cx - 6, top + 17, 13, 2, BRASS);
+      rect(img, cx - 6, top + 18, 13, 1, BRASS_DARK);
+      rect(img, cx - 8, top + 19, 17, 2, BRASS_DARK);
+      rect(img, cx - 8, top + 19, 17, 1, BRASS);
+      rect(img, cx - 9, top + 21, 19, 1, INK);
+   }
+
+   // the chandelier over the dealer: chain, a brass ring with candles, crystal drops
+   // two tiers of candles (the game draws the flames): 3 on top, 7 below
+   static final int CHANDELIER_TOP_Y = 28, CHANDELIER_LOW_Y = 46;
+   static final int TOP_GAP = 11, LOW_GAP = 12;                   // space between the candles
+   static final Color CRYSTAL = new Color(0xd8e2f0);
+
+   // the chandelier is painted on its own see-through layer, then pasted with a dark outline
+   // so it stands out from the gold wall behind it
+   static void chandelier(BufferedImage img, int cx) {
+      BufferedImage layer = new BufferedImage(img.getWidth(), img.getHeight(), BufferedImage.TYPE_INT_ARGB);
+      chandelierParts(layer, cx);
+      pasteWithOutline(img, layer);
+   }
+
+   static void chandelierParts(BufferedImage img, int cx) {
+      // a ceiling rose and the chain
+      rect(img, cx - 6, 9, 13, 2, BRASS_DARK);
+      rect(img, cx - 4, 11, 9, 1, BRASS);
+      for (int y = 12; y < 20; y++) px(img, cx, y, (y % 3 == 0) ? BRASS : BRASS_DARK);
+      // the centre stem with two round knobs
+      rect(img, cx - 1, 20, 3, 40, BRASS_DARK);
+      rect(img, cx - 1, 20, 1, 40, BRASS);
+      disc(img, cx, 36, 3.5, BRASS_DARK);
+      disc(img, cx - 1, 35, 1.5, BRASS_LIGHT);
+      disc(img, cx, 54, 4.5, BRASS_DARK);
+      disc(img, cx - 1, 53, 2, BRASS);
+      // the two rings, seen a little from below so they are flat ovals
+      goldOval(img, cx, CHANDELIER_TOP_Y + 4, TOP_GAP + 6, 2);
+      goldOval(img, cx, CHANDELIER_LOW_Y + 4, LOW_GAP * 3 + 3, 3);
+      // crystal swags hanging between the candles of the lower ring, and drops under each candle
+      for (int i = -LOW_GAP * 3; i <= LOW_GAP * 3; i++) {
+         int sag = (int) Math.round(Math.sin(((i + LOW_GAP * 3) % LOW_GAP) / (double) LOW_GAP * Math.PI) * 3);
+         if (i % 2 == 0) px(img, cx + i, CHANDELIER_LOW_Y + 9 + sag, CRYSTAL);
+      }
+      for (int k = -3; k <= 3; k++) {
+         int x = cx + k * LOW_GAP;
+         int len = 4 + (3 - Math.abs(k));
+         rect(img, x, CHANDELIER_LOW_Y + 8, 1, len, CRYSTAL);
+         px(img, x, CHANDELIER_LOW_Y + 8 + len, CARD);
+      }
+      for (int k = -2; k <= 2; k++) {                            // small drops under the top ring
+         rect(img, cx + k * 7, CHANDELIER_TOP_Y + 8, 1, 3, CRYSTAL);
+         px(img, cx + k * 7, CHANDELIER_TOP_Y + 11, CARD);
+      }
+      rect(img, cx, 59, 1, 4, CRYSTAL);                          // the big drop at the bottom
+      disc(img, cx, 64, 1.5, CARD);
+      // curved gold arms from the stem out to each candle
+      for (int k = -3; k <= 3; k++) arm(img, cx, cx + k * LOW_GAP, CHANDELIER_LOW_Y + 6);
+      for (int k = -1; k <= 1; k++) arm(img, cx, cx + k * TOP_GAP, CHANDELIER_TOP_Y + 6);
+      // candles
+      for (int k = -1; k <= 1; k++) candle(img, cx + k * TOP_GAP, CHANDELIER_TOP_Y);
+      for (int k = -3; k <= 3; k++) candle(img, cx + k * LOW_GAP, CHANDELIER_LOW_Y);
+   }
+
+   // copy every painted pixel of a see-through layer onto the picture,
+   // and put a dark pixel next to it wherever the layer is empty (an outline)
+   static void pasteWithOutline(BufferedImage img, BufferedImage layer) {
+      for (int y = 1; y < img.getHeight() - 1; y++) {
+         for (int x = 1; x < img.getWidth() - 1; x++) {
+            if (layer.getRGB(x, y) != 0) {
+               px(img, x, y, new Color(layer.getRGB(x, y)));
+            } else if (layer.getRGB(x - 1, y) != 0 || layer.getRGB(x + 1, y) != 0 || layer.getRGB(x, y - 1) != 0 || layer.getRGB(x, y + 1) != 0) {
+               px(img, x, y, INK);
+            }
+         }
+      }
+   }
+
+   // a flat gold oval: the front edge bright, the back edge dark
+   static void goldOval(BufferedImage img, int cx, int cy, int rx, int ry) {
+      for (int i = -rx; i <= rx; i++) {
+         int dy = (int) Math.round(Math.sqrt(Math.max(0, 1 - (i / (double) rx) * (i / (double) rx))) * ry);
+         px(img, cx + i, cy - dy, BRASS_DARK);
+         Color front = BRASS;
+         if (i < 0 && i > -rx / 2) front = BRASS_LIGHT;            // a shine on the left of the front edge
+         px(img, cx + i, cy + dy, front);
+         px(img, cx + i, cy + dy + 1, BRASS);
+         px(img, cx + i, cy + dy + 2, BRASS_DARK);
+      }
+   }
+
+   // one chandelier arm: it dips down from the stem and curls up into the candle's cup
+   static void arm(BufferedImage img, int fromX, int toX, int cupY) {
+      int dist = Math.abs(toX - fromX);
+      for (int s = 0; s <= dist; s++) {
+         double t = s / (double) Math.max(1, dist);
+         int x = fromX + (int) Math.round((toX - fromX) * t);
+         int y = cupY + 2 + (int) Math.round(Math.sin(t * Math.PI) * 4) - (int) Math.round(t * 2);
+         px(img, x, y, BRASS);
+         px(img, x, y + 1, BRASS_DARK);
+      }
+   }
+
+   // one white candle standing in a small gold cup; base is the y of the wick
+   static void candle(BufferedImage img, int x, int base) {
+      rect(img, x, base + 1, 2, 4, CARD);
+      rect(img, x + 1, base + 1, 1, 4, CARD_SHADE);
+      rect(img, x - 1, base + 5, 4, 1, BRASS_LIGHT);
+      px(img, x, base, INK);
    }
 
    // filled circle helper (used for the floor props)
@@ -284,67 +614,6 @@ public class ArtMaker {
             if (Math.hypot(x + 0.5 - cx - 0.5, y + 0.5 - cy - 0.5) <= r) px(img, x, y, c);
          }
       }
-   }
-
-   static void sideTable(BufferedImage img, int cx, int cy) {
-      disc(img, cx + 2, cy + 3, 18, CARPET_DARK);        // shadow
-      disc(img, cx, cy, 18, INK);
-      disc(img, cx, cy, 17, WOOD_DARK);
-      disc(img, cx, cy, 15.5, WOOD);
-      // light on the top-left of the round top
-      for (int y = cy - 17; y <= cy + 17; y++) {
-         for (int x = cx - 17; x <= cx + 17; x++) {
-            double d = Math.hypot(x - cx, y - cy);
-            if (d > 13.5 && d <= 15.5 && (x - cx) + (y - cy) < -8) px(img, x, y, WOOD_LIGHT);
-         }
-      }
-      disc(img, cx, cy, 12, BRASS_DARK);                  // brass inlay ring
-      disc(img, cx, cy, 11, WOOD);
-      // two glasses with a drink
-      glass(img, cx - 7, cy - 5);
-      glass(img, cx + 6, cy + 4);
-      // candle holder and candle (the flame is animated by the game)
-      disc(img, cx, cy + 1, 3.5, BRASS);
-      disc(img, cx, cy + 1, 2, CARD);
-      px(img, cx - 1, cy, BRASS_LIGHT);
-   }
-
-   static void glass(BufferedImage img, int cx, int cy) {
-      disc(img, cx, cy, 3.5, INK);
-      disc(img, cx, cy, 2.8, CARD_SHADE);
-      disc(img, cx, cy, 1.8, DRINK);
-      px(img, cx - 1, cy - 1, CARD);
-   }
-
-   static void fern(BufferedImage img, int cx, int cy, Random rnd) {
-      disc(img, cx + 2, cy + 3, 12, CARPET_DARK);        // shadow
-      disc(img, cx, cy, 12, INK);
-      disc(img, cx, cy, 11, BRASS_DARK);                  // brass planter
-      disc(img, cx, cy, 10, BRASS);
-      disc(img, cx, cy, 8.5, WOOD_DARK);                  // soil
-      // a round leafy bush seen from above: dark leaf clumps, lit from the top-left
-      int by = cy - 2;
-      for (int k = 0; k < 10; k++) {
-         double a = Math.toRadians(k * 36 + 15);
-         disc(img, cx + (int) Math.round(Math.cos(a) * 8), by + (int) Math.round(Math.sin(a) * 7), 4.5, INK);
-      }
-      for (int k = 0; k < 10; k++) {
-         double a = Math.toRadians(k * 36 + 15);
-         disc(img, cx + (int) Math.round(Math.cos(a) * 8), by + (int) Math.round(Math.sin(a) * 7), 3.8, FERN_DARK);
-      }
-      disc(img, cx, by, 7, FERN_DARK);
-      for (int k = 0; k < 10; k++) {
-         double a = Math.toRadians(k * 36 + 15);
-         disc(img, cx + (int) Math.round(Math.cos(a) * 8) - 1, by + (int) Math.round(Math.sin(a) * 7) - 1, 2.5, FERN);
-      }
-      disc(img, cx - 1, by - 1, 4.5, FERN);
-      for (int k = 0; k < 10; k++) {
-         double a = Math.toRadians(k * 36 + 15);
-         if (Math.cos(a) + Math.sin(a) < 0.3) {
-            px(img, cx + (int) Math.round(Math.cos(a) * 8) - 2, by + (int) Math.round(Math.sin(a) * 7) - 2, FERN_LIGHT);
-         }
-      }
-      disc(img, cx - 2, by - 2, 1.5, FERN_LIGHT);
    }
 
    static void stud(BufferedImage img, int x, int y) {
@@ -382,11 +651,6 @@ public class ArtMaker {
       g.setColor(new Color(190, 140, 40)); g.fillRect(x0, y0 + h - 3, w, 3);  // front lip
       g.setColor(new Color(245, 205, 90)); g.fillRect(x0, y0 + h - 3, w, 1);
       g.setColor(new Color(240, 190, 60)); g.drawRect(x0, y0, w - 1, h - 1);
-      // a few loose chips beside the rack
-      g.setColor(FELT_DEEP); g.fillOval(x0 + 56, y0 + 15, 26, 5);
-      chipStack(g, x0 + 58, y0 + 19, 4, 0);
-      chipStack(g, x0 + 68, y0 + 20, 3, 1);
-      chipStack(g, x0 + 50, y0 + 21, 1, 2);
       g.dispose();
    }
 
