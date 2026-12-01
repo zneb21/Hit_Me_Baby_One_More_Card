@@ -1,4 +1,6 @@
-# Blackjack
+# Hit Me Baby, One More Card
+
+### Designing a Pixel-Art Blackjack Game with Object-Oriented Programming in Java
 
 A pixel-art casino **Blackjack** game written in **Java** with **Swing**. You play against the dealer, alone or with up to 4 computer players (bots) at the table, following real casino rules.
 
