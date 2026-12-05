@@ -1,4 +1,5 @@
 *.class
 build/
-dist/Blackjack/ 
+dist/*/
 graphify-out/
+Hit Me Baby, One More Card!.zip

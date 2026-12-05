@@ -25,7 +25,7 @@ public class Main {
       GamePanel panel = new GamePanel();
       panel.setPreferredSize(new Dimension(GamePanel.WIDTH * scale, GamePanel.HEIGHT * scale));
 
-      JFrame window = new JFrame("Blackjack");
+      JFrame window = new JFrame("Hit Me Baby, One More Card!");
       window.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
       window.add(panel);
       window.pack();

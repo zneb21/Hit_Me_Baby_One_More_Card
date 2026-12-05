@@ -1,8 +1,11 @@
-# Builds Blackjack.exe from the code in src/
+# Builds "Hit Me Baby, One More Card!.exe" from the code in src/
 # Run it from the OOP_Finals folder:   .\build-exe.ps1
 # Needs a JDK (version 14 or newer) that has the jpackage tool.
 
 $ErrorActionPreference = "Stop"
+
+# The name of the game: used for the jar, the exe and the zip
+$Name = "Hit Me Baby, One More Card!"
 
 # 1. Find the JDK tools (javac, jar, jpackage all live in the same bin folder).
 #    Use JAVA_HOME if it is set, otherwise the jpackage found on PATH.
@@ -19,7 +22,7 @@ if ($env:JAVA_HOME -and (Test-Path "$env:JAVA_HOME\bin\jpackage.exe")) {
 Write-Host "Using the JDK in $jdkBin"
 
 # 2. Start clean: remove the old build files and the old exe
-Remove-Item -Recurse -Force build, dist\Blackjack, dist\Blackjack-Windows.zip -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force build, "dist\$Name", "dist\$Name - Windows.zip", "dist\$Name.jar" -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force build\classes, build\jar, dist | Out-Null
 
 # 3. Compile every .java file in src.
@@ -31,21 +34,21 @@ Write-Host "Compiling..."
 # 4. Put the .class files and the assets folder (pictures + fonts) into one jar.
 #    Main is the class that starts the game.
 Write-Host "Making the jar..."
-& "$jdkBin\jar.exe" --create --file build\jar\Blackjack.jar --main-class Main -C build\classes . -C . assets
-Copy-Item build\jar\Blackjack.jar dist\Blackjack.jar
+& "$jdkBin\jar.exe" --create --file "build\jar\$Name.jar" --main-class Main -C build\classes . -C . assets
+Copy-Item "build\jar\$Name.jar" "dist\$Name.jar"
 
 # 5. Turn the jar into an .exe that includes its own Java, so it runs on any Windows PC
 Write-Host "Making the exe (this takes a minute)..."
 #    --add-modules java.desktop: the game only needs Swing (java.desktop and the modules it uses),
 #    so the exe gets a small Java inside instead of the whole JDK.
-& "$jdkBin\jpackage.exe" --type app-image --name Blackjack --input build\jar --main-jar Blackjack.jar --main-class Main --add-modules java.desktop --dest dist
+& "$jdkBin\jpackage.exe" --type app-image --name $Name --description $Name --input build\jar --main-jar "$Name.jar" --main-class Main --add-modules java.desktop --dest dist
 if ($LASTEXITCODE -ne 0) {
-   Write-Host "Making the exe failed. The jar still works: java -jar dist\Blackjack.jar"
+   Write-Host "Making the exe failed. The jar still works: java -jar `"dist\$Name.jar`""
    exit 1
 }
 
 # 6. Zip the exe folder so it is easy to send to others
-Compress-Archive -Path dist\Blackjack -DestinationPath dist\Blackjack-Windows.zip
+Compress-Archive -Path "dist\$Name" -DestinationPath "dist\$Name - Windows.zip"
 
 Write-Host ""
-Write-Host "Done! Run dist\Blackjack\Blackjack.exe  (or send dist\Blackjack-Windows.zip)"
+Write-Host "Done! Run dist\$Name\$Name.exe  (or send `"dist\$Name - Windows.zip`")"

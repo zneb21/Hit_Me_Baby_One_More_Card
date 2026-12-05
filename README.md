@@ -1,4 +1,4 @@
-# Hit Me Baby, One More Card
+# Hit Me Baby, One More Card!
 
 ### Designing a Pixel-Art Blackjack Game with Object-Oriented Programming in Java
 
@@ -135,10 +135,10 @@ A pixel-art casino **Blackjack** game written in **Java** with **Swing**. You pl
 ## How to Run
 
 ### Easiest: the .exe (no Java needed)
-Unzip `dist/Blackjack-Windows.zip` and open `Blackjack\Blackjack.exe`. Keep the `app` and `runtime` folders next to the .exe, because it needs them.
+Unzip `dist/Hit Me Baby, One More Card! - Windows.zip` and open `Hit Me Baby, One More Card!\Hit Me Baby, One More Card!.exe`. Keep the `app` and `runtime` folders next to the .exe, because it needs them.
 
 ### The .jar (needs Java 8 or newer installed)
-Double-click `dist/Blackjack.jar`, or run `java -jar dist/Blackjack.jar`. If double-clicking does nothing, run the command instead: it prints the error that the double-click hides.
+Double-click `dist/Hit Me Baby, One More Card!.jar`, or run `java -jar "dist/Hit Me Baby, One More Card!.jar"`. If double-clicking does nothing, run the command instead: it prints the error that the double-click hides.
 
 ### From the source code
 All Java files are in `src`. They use no packages. The pictures and fonts are in `assets`, which must stay next to `src`.
@@ -162,7 +162,7 @@ The .exe does not update by itself. After editing anything in `src/` or `assets/
 ```
 .\build-exe.ps1
 ```
-It compiles `src/` for Java 8 and newer, makes `dist/Blackjack.jar` (with the assets inside), then uses the JDK's `jpackage` tool to make `dist/Blackjack/Blackjack.exe` and `dist/Blackjack-Windows.zip`. You need JDK 14 or newer. The script uses the JDK in `JAVA_HOME` if it is set, otherwise the one on your PATH. If the exe step fails with "has been modified", point `JAVA_HOME` at a normally installed JDK first, for example `$env:JAVA_HOME = 'C:\Program Files\Java\jdk-26.0.2.1'`. If Windows blocks the script, run `powershell -ExecutionPolicy Bypass -File .\build-exe.ps1`.
+It compiles `src/` for Java 8 and newer, makes `dist/Hit Me Baby, One More Card!.jar` (with the assets inside), then uses the JDK's `jpackage` tool to make `dist/Hit Me Baby, One More Card!/Hit Me Baby, One More Card!.exe` and `dist/Hit Me Baby, One More Card! - Windows.zip`. You need JDK 14 or newer. The script uses the JDK in `JAVA_HOME` if it is set, otherwise the one on your PATH. If the exe step fails with "has been modified", point `JAVA_HOME` at a normally installed JDK first, for example `$env:JAVA_HOME = 'C:\Program Files\Java\jdk-26.0.2.1'`. If Windows blocks the script, run `powershell -ExecutionPolicy Bypass -File .\build-exe.ps1`.
 
 ### Remaking the art
 The pictures in `assets/` were drawn with `tools/ArtMaker.java`, which paints every sprite pixel by pixel with a fixed color palette. It is not part of the game. To remake the pictures:
@@ -224,7 +224,7 @@ OOP_Finals/
 |-- build-exe.ps1          Rebuilds the .jar and .exe
 |-- assets/                Pictures (.png) and the pixel font (.ttf)
 |-- tools/ArtMaker.java    Art tool that drew the pictures (not part of the game)
-|-- dist/                  Blackjack.jar and Blackjack-Windows.zip (the .exe)
+|-- dist/                  The game as a .jar, and the .exe in a zip
 |-- docs/                  UML diagrams and screenshots
 +-- src/                   The game (31 classes)
 ```
