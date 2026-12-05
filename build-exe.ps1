@@ -1,11 +1,12 @@
-# Builds "Hit Me Baby, One More Card!.exe" from the code in src/
+# Builds "Hit Me Baby, One More Card.exe" from the code in src/
 # Run it from the OOP_Finals folder:   .\build-exe.ps1
 # Needs a JDK (version 14 or newer) that has the jpackage tool.
 
 $ErrorActionPreference = "Stop"
 
-# The name of the game: used for the jar, the exe and the zip
-$Name = "Hit Me Baby, One More Card!"
+# The name of the game: used for the jar, the exe and the zip.
+# No "!" here: Java cannot read files inside a jar when its path has "!/" in it.
+$Name = "Hit Me Baby, One More Card"
 
 # 1. Find the JDK tools (javac, jar, jpackage all live in the same bin folder).
 #    Use JAVA_HOME if it is set, otherwise the jpackage found on PATH.
